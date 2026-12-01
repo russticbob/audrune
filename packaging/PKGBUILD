@@ -1,6 +1,6 @@
 pkgname=audrune
-pkgver=0.7.3
-_pkgver=0.7.3-beta
+pkgver=0.7.4
+_pkgver=0.7.4-beta
 pkgrel=1
 pkgdesc="A terminal music player written in Rust"
 arch=('x86_64')
@@ -11,7 +11,7 @@ makedepends=('cargo')
 source=(
     "audrune-${_pkgver}.tar.gz::${url}/archive/refs/tags/v${_pkgver}.tar.gz"
 )
-sha256sums=('b83a09b1017d02be0e8d799562173499d7cb9a148b062522aca0e9dfd56b9a6f')
+sha256sums=('3c175ab9fd2bc49ab93d79419247920717e6ea4615e60157a5d1be192ce64eb0')
 
 prepare() {
     cd "$srcdir"
@@ -46,6 +46,8 @@ package() {
 
     install -Dm644 README.md \
         "$pkgdir/usr/share/doc/audrune/README.md"
+
+    install -Dm644 CHANGELOG.md "$pkgdir/usr/share/doc/audrune/CHANGELOG.md"
 
     install -Dm644 LICENSE \
         "$pkgdir/usr/share/licenses/audrune/LICENSE"
