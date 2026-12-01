@@ -343,13 +343,18 @@ Priorities and implementation details may change as the project matures.
 - [ ] Automatic retrieval of missing album artwork
 - [ ] Local artwork caching
 - [ ] Branded fallback artwork
-- [ ] Customizable themes
+- [x] Customizable themes
 
 ### Phase 3 — Library Management
 
 - [x] Playlist creation and management
 - [x] Shuffle and repeat modes
-- [ ] Configurable music directories
+- [x] Configurable music directories
+- [x] Multiple persistent library locations and import destination selection
+- [x] Automatic detection of downloaded audio and music ZIP archives
+- [x] Confirmation-based importing and matching-name/content duplicate detection
+- [x] Permanent ignore option for downloads
+- [x] Optional original ZIP deletion after successful import
 - [ ] Library search and filtering
 - [ ] Improved metadata handling
 - [ ] Library refresh and change detection
