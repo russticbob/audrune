@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     env, fs,
     path::{Path, PathBuf},
     time::Duration,
@@ -19,20 +20,15 @@ pub struct Song {
     pub path: PathBuf,
 }
 
-pub fn scan_music(root: &Path) -> Vec<Song> {
+pub fn scan_music(roots: &[PathBuf]) -> Vec<Song> {
     let mut songs = Vec::new();
-
-    // Scan the user's music library.
-    scan_directory(root, &mut songs);
-
-    // Also scan AUDRUNE's bundled demo music.
-    if let Some(demo_dir) = find_demo_directory() {
-        // Avoid scanning the same directory twice.
-        if !demo_dir.starts_with(root) {
-            scan_directory(&demo_dir, &mut songs);
-        }
+    let mut visited = HashSet::new();
+    for root in roots {
+        scan_directory(root, &mut songs, &mut visited);
     }
-
+    if let Some(demo_dir) = find_demo_directory() {
+        scan_directory(&demo_dir, &mut songs, &mut visited);
+    }
     songs
 }
 
@@ -66,7 +62,13 @@ fn find_demo_directory() -> Option<PathBuf> {
     candidates.into_iter().find(|path| path.is_dir())
 }
 
-fn scan_directory(dir: &Path, songs: &mut Vec<Song>) {
+fn scan_directory(dir: &Path, songs: &mut Vec<Song>, visited: &mut HashSet<PathBuf>) {
+    let Ok(canonical) = dir.canonicalize() else {
+        return;
+    };
+    if !visited.insert(canonical) {
+        return;
+    }
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -75,7 +77,7 @@ fn scan_directory(dir: &Path, songs: &mut Vec<Song>) {
         let path = entry.path();
 
         if path.is_dir() {
-            scan_directory(&path, songs);
+            scan_directory(&path, songs, visited);
             continue;
         }
 
@@ -92,6 +94,12 @@ fn scan_directory(dir: &Path, songs: &mut Vec<Song>) {
             continue;
         }
 
+        let Ok(path) = path.canonicalize() else {
+            continue;
+        };
+        if !visited.insert(path.clone()) {
+            continue;
+        }
         let Ok(tagged) = Probe::open(&path).and_then(|p| p.read()) else {
             continue;
         };

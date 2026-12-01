@@ -4,6 +4,25 @@ All notable changes to AUDRUNE will be documented in this file.
 
 AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta.
 
+## [0.7.4-beta] - 2026-12-01
+
+### Added
+- Persistent multiple library locations, directory browser and import destination selection.
+- Thirteen selectable themes with live previews and saved preferences.
+- Downloads monitoring and confirmation-based audio and music ZIP importing.
+- Permanent path-based ignore option and optional original ZIP deletion after successful import.
+- ZIP path and size checks, non-overwriting copies and matching-name/content duplicate detection.
+
+### Changed
+- Recursive library scanning deduplicates canonical paths and avoids directory loops.
+- Arch package version updated to 0.7.4-1.
+
+### Known limitations
+- Restart required to reload imported tracks or changed library locations.
+- Imports copy tracks directly into the destination; metadata-based folder organization is pending.
+- Download completion is estimated by modification age; retained successful imports may prompt again after restart.
+- ZIP deletion is permanent, not Trash.
+
 ## [0.7.3-beta] - 2026-10-26
 
 ### Added

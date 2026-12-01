@@ -8,7 +8,7 @@ AUDRUNE brings local music libraries, playlist management, playback queues, and 
 
 Built for Linux users who want control over their music without leaving the terminal.
 
-**Latest version: v0.7.1-beta** · **License: GPLv3** · **Platform: Linux**
+**Latest version: v0.7.4-beta** · **License: GPLv3** · **Platform: Linux**
 
 [Download AUDRUNE](https://github.com/russticbob/audrune/releases) · [Report a Bug](https://github.com/russticbob/audrune/issues) · [Source Code](https://github.com/russticbob/audrune)
 
@@ -34,7 +34,9 @@ The application is currently in public beta, with functional local music playbac
 - **Shuffle and repeat:** Choose how your music plays.
 - **Playlists:** Create and manage `.m3u8` playlists.
 - **Now Playing:** View the current track, duration, and playback progress.
-- **Tokyo Night-inspired styling:** A clean, colorful interface designed for modern terminals.
+- **13 selectable themes:** Live previews and persistent preferences.
+- **Multiple library locations:** Add or remove directories, including external drives.
+- **Downloads importer:** Confirm imports of audio files and music ZIP archives.
 - **Keyboard-first controls:** Navigate and control playback without a mouse.
 - **Included demo track:** Try AUDRUNE immediately, even without a music library.
 
@@ -59,7 +61,7 @@ Screenshots of the library browser and Now Playing interface are coming soon.
 
 ## Installation
 
-**Current release: v0.7.1-beta**
+**Current release: v0.7.4-beta**
 
 AUDRUNE currently targets **Linux x86-64**.
 
@@ -69,13 +71,13 @@ Download release packages from the [AUDRUNE GitHub Releases](https://github.com/
 
 For Arch Linux, CachyOS, EndeavourOS, and other compatible distributions, download:
 
-`audrune-0.7.1-1-x86_64.pkg.tar.zst`
+`audrune-0.7.4-1-x86_64.pkg.tar.zst`
 
 Open a terminal in your download directory:
 
 ```bash
 cd ~/Downloads
-sudo pacman -U ./audrune-0.7.1-1-x86_64.pkg.tar.zst
+sudo pacman -U ./audrune-0.7.4-1-x86_64.pkg.tar.zst
 ```
 
 Launch AUDRUNE:
@@ -88,7 +90,7 @@ Pacman handles the package's declared runtime dependencies.
 
 ### Other Linux Distributions
 
-For Ubuntu, Debian, Linux Mint, Fedora, openSUSE, and other compatible Linux distributions, use the portable Linux archive.
+For Ubuntu, Debian, Linux Mint, Fedora, openSUSE, and other compatible Linux distributions, use the older v0.7.1-beta portable Linux archive or build the current version from source.
 
 Download:
 
@@ -194,7 +196,7 @@ Additional native Linux packages are planned.
 
 | Package | Intended distributions | Status |
 |---|---|---|
-| Pacman (`.pkg.tar.zst`) | Arch Linux, CachyOS, EndeavourOS, compatible distributions | v0.7.1-beta |
+| Pacman (`.pkg.tar.zst`) | Arch Linux, CachyOS, EndeavourOS, compatible distributions | v0.7.4-beta |
 | Portable (`.tar.gz`) | Compatible Linux x86-64 distributions | v0.7.1-beta |
 | Debian (`.deb`) | Debian, Ubuntu, Linux Mint | **Coming soon** |
 | RPM (`.rpm`) | Fedora, openSUSE, RHEL-compatible distributions | **Coming soon** |
@@ -213,7 +215,7 @@ A successful verification reports `OK`.
 
 ## Getting Started
 
-AUDRUNE currently scans your `~/Music` directory for local audio files.
+AUDRUNE scans `~/Music` by default, or your configured library locations.
 
 1. Place your music files inside `~/Music`, organized however you prefer.
 2. Launch AUDRUNE.
@@ -222,7 +224,17 @@ AUDRUNE currently scans your `~/Music` directory for local audio files.
 
 If you don't have any local music yet, AUDRUNE includes a demo track you can use to test playback.
 
-Configurable library directories and improved library management are planned for future releases.
+### Library locations and importing
+
+Press **Shift+L** to manage locations. Use A to add a folder, arrows and Enter to browse, S to select the current folder, D to remove a location (without deleting music), and I to select the import destination. Offline locations are marked. Restart AUDRUNE to reload the library after changes.
+
+AUDRUNE checks ~/Downloads at startup and every five seconds for supported audio files and ZIP archives containing supported audio extensions. Files must have been unmodified for at least 30 seconds. Press Y to import, N to skip for this session, or I to ignore that full path permanently. Imports copy tracks into the selected destination, skip identical files with matching names, and preserve existing files. ZIPs with unsafe paths are rejected. After a successful ZIP import with new tracks, a separate confirmation offers permanent deletion of the original archive; N, Enter or Esc keeps it.
+
+Current beta limitations: imports are not yet organized into artist/album folders, library refresh requires a restart, successful imports retained in Downloads may prompt again on restart, and the download age check is heuristic. Duplicate detection is filename/content based within the destination, not library-wide.
+
+Press B to browse themes, use arrows to preview, Enter to save, and Esc to cancel. Themes: Tokyo Night, Tokyo Afterglow, Crimson Noir, Nebula, Catppuccin Mocha, Nord, Gruvbox, Dracula, Glacier, Amber CRT, Green Phosphor, Whimsigoth and Frutiger Aero.
+
+CLI library options: `--add-library DIRECTORY`, `--remove-library DIRECTORY`, `--list-libraries`.
 
 ## Included Demo Track
 

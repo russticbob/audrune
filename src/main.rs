@@ -1,5 +1,9 @@
+mod importer;
 mod library;
+mod locations;
+mod manager;
 mod player;
+mod themes;
 
 use clap::Parser;
 
@@ -9,6 +13,15 @@ struct Cli {
     /// Import a local M3U or M3U8 playlist and exit
     #[arg(short = 'i', long = "import", value_name = "FILE")]
     import: Option<PathBuf>,
+    /// Add a music library directory
+    #[arg(long, value_name = "DIRECTORY")]
+    add_library: Option<PathBuf>,
+    /// Remove a library directory without deleting music
+    #[arg(long, value_name = "DIRECTORY")]
+    remove_library: Option<PathBuf>,
+    /// List configured music library directories
+    #[arg(long)]
+    list_libraries: bool,
 }
 
 use std::{
@@ -28,15 +41,9 @@ use ratatui::{
     Terminal,
     backend::CrosstermBackend,
     layout::{Constraint, Direction, Layout},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     widgets::{Block, Borders, Clear, Gauge, List, ListItem, ListState, Paragraph},
 };
-
-// Tokyo Night color palette.
-const CYAN: Color = Color::Rgb(125, 207, 255);
-const PURPLE: Color = Color::Rgb(187, 154, 247);
-const TEXT: Color = Color::Rgb(192, 202, 245);
-const MUTED: Color = Color::Rgb(86, 95, 137);
 
 #[derive(Clone)]
 enum View {
@@ -236,10 +243,31 @@ fn main() -> io::Result<()> {
         return import_playlist(&path);
     }
 
-    let music_dir =
-        PathBuf::from(std::env::var_os("HOME").expect("HOME directory not found")).join("Music");
-
-    let songs = library::scan_music(&music_dir);
+    let mut roots = locations::load()?;
+    if let Some(path) = cli.add_library {
+        let path = path.canonicalize()?;
+        if !path.is_dir() {
+            return Err(io::Error::other("Library location must be a directory"));
+        }
+        if !roots.contains(&path) {
+            roots.push(path);
+            locations::save(&roots)?;
+        }
+        return Ok(());
+    }
+    if let Some(path) = cli.remove_library {
+        let path = path.canonicalize().unwrap_or(path);
+        roots.retain(|root| root != &path);
+        locations::save(&roots)?;
+        return Ok(());
+    }
+    if cli.list_libraries {
+        for root in roots {
+            println!("{}", root.display());
+        }
+        return Ok(());
+    }
+    let songs = library::scan_music(&roots);
 
     enable_raw_mode()?;
 
@@ -638,6 +666,13 @@ fn run(
     }
 
     let mut app = App::new();
+    let mut theme_index = themes::load();
+    let mut show_themes = false;
+    let mut pending_import: Option<PathBuf> = None;
+    let mut pending_delete: Option<(PathBuf, fs::Metadata)> = None;
+    let mut seen_imports = std::collections::HashSet::new();
+    let mut next_import_scan = std::time::Instant::now();
+    let mut manager: Option<manager::Manager> = None;
     let playlist_dir = playlist_directory();
     match read_playlists(&playlist_dir) {
         Ok(saved) => app.playlists = saved,
@@ -648,6 +683,24 @@ fn run(
         player::AudioPlayer::new().map_err(|error| io::Error::other(error.to_string()))?;
 
     loop {
+        if next_import_scan <= std::time::Instant::now()
+            && pending_import.is_none()
+            && pending_delete.is_none()
+            && manager.is_none()
+            && !show_themes
+            && !app.show_help
+            && app.naming_playlist.is_none()
+            && app.pending_playlist_action.is_none()
+        {
+            next_import_scan = std::time::Instant::now() + Duration::from_secs(5);
+            if let Some(home) = std::env::var_os("HOME") {
+                if let Ok(paths) = importer::candidates(&PathBuf::from(home).join("Downloads")) {
+                    pending_import = paths
+                        .into_iter()
+                        .find(|p| !seen_imports.contains(p) && !importer::ignored(p));
+                }
+            }
+        }
         // Advance automatically when the decoder finishes.
         if app.playing_track.is_some() && audio.is_finished() {
             advance(&mut app, &mut audio, &music);
@@ -707,6 +760,7 @@ fn run(
             "Playing".into()
         };
 
+        let theme = themes::THEMES[theme_index];
         terminal.draw(|frame| {
             let sections = Layout::default()
                 .direction(Direction::Vertical)
@@ -719,11 +773,15 @@ fn run(
 
             // Header.
             let header = Paragraph::new("◆ AUDRUNE / LOCAL MUSIC")
-                .style(Style::default().fg(CYAN).add_modifier(Modifier::BOLD))
+                .style(
+                    Style::default()
+                        .fg(theme.accent)
+                        .add_modifier(Modifier::BOLD),
+                )
                 .block(
                     Block::default()
                         .borders(Borders::ALL)
-                        .border_style(Style::default().fg(PURPLE)),
+                        .border_style(Style::default().fg(theme.border)),
                 );
 
             frame.render_widget(header, sections[0]);
@@ -750,9 +808,11 @@ fn run(
                     let prefix = if i == app.selected { "▸ " } else { "  " };
 
                     let style = if i == app.selected {
-                        Style::default().fg(CYAN).add_modifier(Modifier::BOLD)
+                        Style::default()
+                            .fg(theme.accent)
+                            .add_modifier(Modifier::BOLD)
                     } else {
-                        Style::default().fg(TEXT)
+                        Style::default().fg(theme.text)
                     };
 
                     ListItem::new(format!("{prefix}{name}")).style(style)
@@ -763,7 +823,7 @@ fn run(
                 Block::default()
                     .title(format!(" {heading} "))
                     .borders(Borders::ALL)
-                    .border_style(Style::default().fg(PURPLE)),
+                    .border_style(Style::default().fg(theme.border)),
             );
 
             let mut list_state =
@@ -826,12 +886,12 @@ fn run(
 
             let details = Paragraph::new(info)
                 .wrap(ratatui::widgets::Wrap { trim: true })
-                .style(Style::default().fg(TEXT))
+                .style(Style::default().fg(theme.text))
                 .block(
                     Block::default()
                         .title(" AUDRUNE PLAYER ")
                         .borders(Borders::ALL)
-                        .border_style(Style::default().fg(PURPLE)),
+                        .border_style(Style::default().fg(theme.border)),
                 );
 
             frame.render_widget(details, player_sections[0]);
@@ -842,9 +902,9 @@ fn run(
                     Block::default()
                         .title(format!(" {} / {} ", elapsed_label, duration_label))
                         .borders(Borders::ALL)
-                        .border_style(Style::default().fg(PURPLE)),
+                        .border_style(Style::default().fg(theme.border)),
                 )
-                .gauge_style(Style::default().fg(CYAN).bg(Color::Rgb(41, 46, 66)))
+                .gauge_style(Style::default().fg(theme.accent).bg(theme.gauge))
                 .ratio(progress)
                 .label("");
 
@@ -866,7 +926,7 @@ fn run(
                 .copied()
                 .unwrap_or("");
             let footer = Paragraph::new(footer_text)
-                .style(Style::default().fg(MUTED))
+                .style(Style::default().fg(theme.muted))
                 .block(Block::default().borders(Borders::ALL));
             frame.render_widget(footer, sections[2]);
 
@@ -887,7 +947,7 @@ fn run(
                         .title(" NEW PLAYLIST ")
                         .borders(Borders::ALL),
                 )
-                .style(Style::default().fg(CYAN));
+                .style(Style::default().fg(theme.accent));
                 frame.render_widget(prompt, popup);
             }
 
@@ -919,10 +979,108 @@ fn run(
                             .title(" CONFIRM PLAYLIST ACTION ")
                             .borders(Borders::ALL),
                     )
-                    .style(Style::default().fg(CYAN));
+                    .style(Style::default().fg(theme.accent));
                 frame.render_widget(prompt, popup);
             }
 
+            if let Some((path, _)) = &pending_delete {
+                let a = frame.area();
+                let w = a.width.min(76);
+                let h = a.height.min(9);
+                let area = ratatui::layout::Rect {
+                    x: a.x + (a.width - w) / 2,
+                    y: a.y + (a.height - h) / 2,
+                    width: w,
+                    height: h,
+                };
+                frame.render_widget(Clear, area);
+                let message = format!(
+                    "Import complete. Delete original ZIP?
+{}
+
+Y: permanently delete | N / Esc: keep",
+                    path.display()
+                );
+                frame.render_widget(
+                    Paragraph::new(message)
+                        .wrap(ratatui::widgets::Wrap { trim: false })
+                        .style(Style::default().fg(theme.text))
+                        .block(
+                            Block::default()
+                                .title(" IMPORT COMPLETE ")
+                                .borders(Borders::ALL)
+                                .border_style(Style::default().fg(theme.border)),
+                        ),
+                    area,
+                );
+            }
+            if let Some(path) = &pending_import {
+                let a = frame.area();
+                let w = a.width.min(76);
+                let h = a.height.min(9);
+                let area = ratatui::layout::Rect {
+                    x: a.x + (a.width - w) / 2,
+                    y: a.y + (a.height - h) / 2,
+                    width: w,
+                    height: h,
+                };
+                frame.render_widget(Clear, area);
+                let message = format!(
+                    "{}
+Destination: {}
+
+Y: import | N: skip session | I: ignore forever",
+                    path.display(),
+                    locations::destination()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|e| e.to_string())
+                );
+                frame.render_widget(
+                    Paragraph::new(message)
+                        .wrap(ratatui::widgets::Wrap { trim: false })
+                        .style(Style::default().fg(theme.text))
+                        .block(
+                            Block::default()
+                                .title(" NEW MUSIC DETECTED ")
+                                .borders(Borders::ALL)
+                                .border_style(Style::default().fg(theme.border)),
+                        ),
+                    area,
+                );
+            }
+            if let Some(m) = &manager {
+                m.draw(frame, theme);
+            }
+            if show_themes {
+                let area = frame.area();
+                let popup = ratatui::layout::Rect {
+                    x: area.x + area.width.saturating_sub(48) / 2,
+                    y: area.y + area.height.saturating_sub(18) / 2,
+                    width: area.width.min(48),
+                    height: area.height.min(18),
+                };
+                frame.render_widget(Clear, popup);
+                let items = themes::THEMES
+                    .iter()
+                    .enumerate()
+                    .map(|(i, t)| {
+                        ListItem::new(format!(
+                            "{} {}",
+                            if i == theme_index { "▸" } else { " " },
+                            t.name
+                        ))
+                        .style(Style::default().fg(t.accent))
+                    })
+                    .collect::<Vec<_>>();
+                let list = List::new(items).block(
+                    Block::default()
+                        .title(" THEMES · Enter save / Esc cancel ")
+                        .borders(Borders::ALL)
+                        .border_style(Style::default().fg(theme.border)),
+                );
+                let mut state = ListState::default().with_selected(Some(theme_index));
+                frame.render_stateful_widget(list, popup, &mut state);
+            }
             if app.show_help {
                 let area = frame.area();
                 let popup = ratatui::layout::Rect {
@@ -952,16 +1110,20 @@ fn run(
                     "Z             Remove highlighted playlist song\n",
                     "Enter         Open / play playlist tracks\n",
                     "S             Stop playback\n",
+                    "Shift+L       Library locations
+",
+                    "B             Browse themes
+",
                     "Q             Quit AUDRUNE\n",
                     "? or Esc      Close help",
                 ))
                 .wrap(ratatui::widgets::Wrap { trim: false })
-                .style(Style::default().fg(TEXT))
+                .style(Style::default().fg(theme.text))
                 .block(
                     Block::default()
                         .title(" AUDRUNE HELP ")
                         .borders(Borders::ALL)
-                        .border_style(Style::default().fg(PURPLE)),
+                        .border_style(Style::default().fg(theme.border)),
                 );
                 frame.render_widget(help, popup);
             }
@@ -1077,6 +1239,107 @@ fn run(
                 continue;
             }
 
+            if let Some((path, original)) = &pending_delete {
+                match key.code {
+                    KeyCode::Char('y') | KeyCode::Char('Y') => {
+                        use std::os::unix::fs::MetadataExt;
+                        app.status = match fs::symlink_metadata(path).and_then(|now| {
+                            if !now.is_file()
+                                || now.dev() != original.dev()
+                                || now.ino() != original.ino()
+                                || now.len() != original.len()
+                                || now.modified()? != original.modified()?
+                            {
+                                return Err(io::Error::other("ZIP changed; keeping original"));
+                            }
+                            fs::remove_file(path)
+                        }) {
+                            Ok(()) => "Original ZIP deleted. Restart to reload library.".into(),
+                            Err(e) => format!("ZIP not deleted: {e}"),
+                        };
+                        pending_delete = None;
+                    }
+                    KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc | KeyCode::Enter => {
+                        pending_delete = None;
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if let Some(path) = pending_import.clone() {
+                match key.code {
+                    KeyCode::Char('y') | KeyCode::Char('Y') => {
+                        let original = fs::symlink_metadata(&path).ok();
+                        app.status = match locations::destination()
+                            .and_then(|d| importer::import(&path, &d))
+                        {
+                            Ok(n) => {
+                                if n > 0
+                                    && path
+                                        .extension()
+                                        .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+                                {
+                                    if let Some(meta) = original.filter(|m| m.is_file()) {
+                                        pending_delete = Some((path.clone(), meta));
+                                    }
+                                }
+                                format!("Imported {n} tracks. Restart to reload library.")
+                            }
+                            Err(e) => format!("Import error: {e}"),
+                        };
+                        seen_imports.insert(path);
+                        pending_import = None;
+                    }
+                    KeyCode::Char('i') | KeyCode::Char('I') => {
+                        app.status = match importer::ignore_forever(&path) {
+                            Ok(()) => "Download ignored permanently".into(),
+                            Err(e) => format!("Could not save ignore preference: {e}"),
+                        };
+                        seen_imports.insert(path);
+                        pending_import = None;
+                    }
+                    KeyCode::Char('n') | KeyCode::Esc => {
+                        seen_imports.insert(path);
+                        pending_import = None;
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            if let Some(m) = &mut manager {
+                let (close, refresh) = m.key(key.code);
+                if close {
+                    manager = None;
+                }
+                if refresh {
+                    app.status = "Library saved. Restart Audrune to reload tracks.".into();
+                }
+                continue;
+            }
+            if show_themes {
+                match key.code {
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        theme_index =
+                            (theme_index + themes::THEMES.len() - 1) % themes::THEMES.len()
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        theme_index = (theme_index + 1) % themes::THEMES.len()
+                    }
+                    KeyCode::Enter => {
+                        app.status = match themes::save(theme_index) {
+                            Ok(()) => format!("Theme: {}", themes::THEMES[theme_index].name),
+                            Err(e) => format!("Theme save error: {e}"),
+                        };
+                        show_themes = false;
+                    }
+                    KeyCode::Esc => {
+                        theme_index = themes::load();
+                        show_themes = false;
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             if app.show_help {
                 if matches!(key.code, KeyCode::Char('?') | KeyCode::Esc) {
                     app.show_help = false;
@@ -1086,6 +1349,11 @@ fn run(
 
             match key.code {
                 KeyCode::Char('?') => app.show_help = true,
+                KeyCode::Char('b') => show_themes = true,
+                KeyCode::Char('L') => match manager::Manager::new() {
+                    Ok(m) => manager = Some(m),
+                    Err(e) => app.status = e.to_string(),
+                },
                 KeyCode::Char('q') | KeyCode::Esc => break,
 
                 KeyCode::Up | KeyCode::Char('k') => {
