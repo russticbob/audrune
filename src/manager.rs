@@ -3,13 +3,15 @@ use ratatui::{
     Frame,
     layout::Rect,
     style::Style,
-    widgets::{Block, Borders, Clear, List, ListItem, ListState},
+    widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Wrap},
 };
 use std::{fs, io, path::PathBuf};
 pub struct Manager {
     roots: Vec<PathBuf>,
     selected: usize,
     browsing: bool,
+    shortcuts: bool,
+    shortcut_labels: Vec<String>,
     dir: PathBuf,
     children: Vec<PathBuf>,
     message: String,
@@ -20,14 +22,67 @@ impl Manager {
             roots: crate::locations::load()?,
             selected: 0,
             browsing: false,
+            shortcuts: false,
+            shortcut_labels: vec![],
             dir: PathBuf::from("/"),
             children: vec![],
             message: String::new(),
         })
     }
+    fn show_shortcuts(&mut self) {
+        self.shortcuts = true;
+        self.children.clear();
+        self.shortcut_labels.clear();
+        let mut drives = Vec::new();
+        if let Ok(mounts) = fs::read_to_string("/proc/self/mountinfo") {
+            for line in mounts.lines() {
+                let fields: Vec<_> = line.split_whitespace().collect();
+                if fields.len() < 6 {
+                    continue;
+                }
+                let path = PathBuf::from(fields[4].replace("\\040", " ").replace("\\134", "\\"));
+                if (path.starts_with("/mnt")
+                    || path.starts_with("/media")
+                    || path.starts_with("/run/media"))
+                    && path.is_dir()
+                    && !drives.contains(&path)
+                {
+                    drives.push(path);
+                }
+            }
+        }
+        drives.sort();
+        for path in drives {
+            self.shortcut_labels.push(format!(
+                "[DRIVE] {}  ({})",
+                path.file_name()
+                    .unwrap_or(path.as_os_str())
+                    .to_string_lossy(),
+                path.display()
+            ));
+            self.children.push(path);
+        }
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or(PathBuf::from("/"));
+        for (label, path) in [
+            ("Music", home.join("Music")),
+            ("Home", home.clone()),
+            ("Downloads", home.join("Downloads")),
+            ("Filesystem", PathBuf::from("/")),
+        ] {
+            if path.is_dir() {
+                self.shortcut_labels.push(format!("[LOCATION] {label}"));
+                self.children.push(path);
+            }
+        }
+        self.selected = 0;
+        self.message.clear();
+    }
     fn browse(&mut self, dir: PathBuf) {
         match fs::read_dir(&dir) {
             Ok(entries) => {
+                self.shortcuts = false;
                 self.children = entries
                     .filter_map(Result::ok)
                     .map(|e| e.path())
@@ -41,13 +96,17 @@ impl Manager {
             Err(e) => self.message = e.to_string(),
         }
     }
-    fn persist(&mut self, roots: Vec<PathBuf>) {
+    fn persist(&mut self, roots: Vec<PathBuf>) -> bool {
         match crate::locations::save(&roots) {
             Ok(()) => {
                 self.roots = roots;
-                self.message = "Saved. Press R in library manager to refresh.".into();
+                self.message = "Saved. Library refreshed.".into();
+                true
             }
-            Err(e) => self.message = e.to_string(),
+            Err(e) => {
+                self.message = e.to_string();
+                false
+            }
         }
     }
     // Returns (close, refresh).
@@ -62,6 +121,7 @@ impl Manager {
             KeyCode::Down | KeyCode::Char('j') => {
                 self.selected = (self.selected + 1).min(count.saturating_sub(1))
             }
+            KeyCode::Char('l') if self.browsing => self.show_shortcuts(),
             KeyCode::Esc if self.browsing => {
                 self.browsing = false;
                 self.selected = 0;
@@ -70,15 +130,15 @@ impl Manager {
             KeyCode::Char('r') if !self.browsing => return (true, true),
             KeyCode::Char('a') if !self.browsing => {
                 self.browsing = true;
-                self.browse(
-                    std::env::var_os("HOME")
-                        .map(PathBuf::from)
-                        .unwrap_or(PathBuf::from("/")),
-                );
+                self.show_shortcuts();
             }
             KeyCode::Left | KeyCode::Backspace if self.browsing => {
-                if let Some(p) = self.dir.parent() {
-                    self.browse(p.to_path_buf());
+                if !self.shortcuts {
+                    if let Some(p) = self.dir.parent() {
+                        self.browse(p.to_path_buf());
+                    } else {
+                        self.show_shortcuts();
+                    }
                 }
             }
             KeyCode::Right | KeyCode::Enter if self.browsing => {
@@ -86,23 +146,28 @@ impl Manager {
                     self.browse(p);
                 }
             }
-            KeyCode::Char('s') if self.browsing => match self.dir.canonicalize() {
+            KeyCode::Char('s') if self.browsing && !self.shortcuts => match self.dir.canonicalize()
+            {
                 Ok(p) => {
                     let mut roots = self.roots.clone();
                     if !roots.contains(&p) {
                         roots.push(p);
                     }
-                    self.persist(roots);
-                    self.browsing = false;
-                    self.selected = 0;
+                    if self.persist(roots) {
+                        self.browsing = false;
+                        self.selected = 0;
+                        return (false, true);
+                    }
                 }
                 Err(e) => self.message = e.to_string(),
             },
             KeyCode::Char('d') if !self.browsing && self.selected < self.roots.len() => {
                 let mut roots = self.roots.clone();
                 roots.remove(self.selected);
-                self.persist(roots);
-                self.selected = self.selected.min(self.roots.len().saturating_sub(1));
+                if self.persist(roots) {
+                    self.selected = self.selected.min(self.roots.len().saturating_sub(1));
+                    return (false, true);
+                }
             }
             KeyCode::Char('i') if !self.browsing => {
                 if let Some(p) = self.roots.get(self.selected) {
@@ -135,8 +200,11 @@ impl Manager {
         };
         let items = paths
             .iter()
-            .map(|p| {
-                let label = if self.browsing {
+            .enumerate()
+            .map(|(i, p)| {
+                let label = if self.browsing && self.shortcuts {
+                    self.shortcut_labels[i].clone()
+                } else if self.browsing {
                     p.file_name()
                         .unwrap_or(p.as_os_str())
                         .to_string_lossy()
@@ -156,22 +224,34 @@ impl Manager {
                 ListItem::new(label).style(Style::default().fg(theme.text))
             })
             .collect::<Vec<_>>();
-        let title = if self.browsing {
+        let title = if self.browsing && self.shortcuts {
+            " MOUNTED DRIVES / QUICK LOCATIONS ".into()
+        } else if self.browsing {
             format!(" {}", self.dir.display())
         } else {
             " LIBRARY LOCATIONS ".into()
         };
-        let controls = if self.browsing {
-            " Enter: open | Left: parent | S: select folder | Esc: back "
+        let controls = if self.browsing && self.shortcuts {
+            " Enter: open | Esc: back "
+        } else if self.browsing {
+            " Enter: open | Left: parent | L: locations | S: select | Esc: back "
         } else {
             " A: add | D: remove | I: import destination | R: refresh | Esc: close "
+        };
+        let footer_height = 4.min(area.height.saturating_sub(2));
+        let list_area = Rect {
+            height: area.height.saturating_sub(footer_height),
+            ..area
+        };
+        let footer = Rect {
+            y: area.y + list_area.height,
+            height: footer_height,
+            ..area
         };
         let list = List::new(items)
             .block(
                 Block::default()
                     .title(title)
-                    .title_bottom(controls)
-                    .title_bottom(self.message.as_str())
                     .borders(Borders::ALL)
                     .border_style(Style::default().fg(theme.border)),
             )
@@ -183,6 +263,12 @@ impl Manager {
             .highlight_symbol("▸ ");
         let mut state =
             ListState::default().with_selected((!paths.is_empty()).then_some(self.selected));
-        frame.render_stateful_widget(list, area, &mut state);
+        frame.render_stateful_widget(list, list_area, &mut state);
+        frame.render_widget(
+            Paragraph::new(format!("{}\n{}", controls.trim(), self.message))
+                .wrap(Wrap { trim: true })
+                .style(Style::default().fg(theme.text)),
+            footer,
+        );
     }
 }

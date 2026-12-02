@@ -4,6 +4,18 @@ All notable changes to AUDRUNE will be documented in this file.
 
 AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta.
 
+## [0.7.5-beta] - 2026-12-02
+
+- Mounted-drive shortcuts and responsive library manager controls.
+- Live library refresh after location changes and successful imports.
+- Metadata-based artist/album organization for individual audio and ZIP imports.
+- Exact decoded-audio duplicate detection within the destination album.
+- Background import processing and imported/duplicate counts.
+- Optional deletion of fully processed audio-only downloads, including duplicate-only imports.
+- Archives with additional entries are retained.
+
+Known limitations: synchronous library rescans, exact rather than perceptual duplicate matching, no automatic reorganization of existing libraries, and permanent rather than Trash deletion.
+
 ## [0.7.4-beta] - 2026-12-01
 
 ### Added

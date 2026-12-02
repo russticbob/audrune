@@ -8,7 +8,7 @@ AUDRUNE brings local music libraries, playlist management, playback queues, and 
 
 Built for Linux users who want control over their music without leaving the terminal.
 
-**Latest version: v0.7.4-beta** · **License: GPLv3** · **Platform: Linux**
+**Latest version: v0.7.5-beta** · **License: GPLv3** · **Platform: Linux**
 
 [Download AUDRUNE](https://github.com/russticbob/audrune/releases) · [Report a Bug](https://github.com/russticbob/audrune/issues) · [Source Code](https://github.com/russticbob/audrune)
 
@@ -61,7 +61,7 @@ Screenshots of the library browser and Now Playing interface are coming soon.
 
 ## Installation
 
-**Current release: v0.7.4-beta**
+**Current release: v0.7.5-beta**
 
 AUDRUNE currently targets **Linux x86-64**.
 
@@ -71,13 +71,13 @@ Download release packages from the [AUDRUNE GitHub Releases](https://github.com/
 
 For Arch Linux, CachyOS, EndeavourOS, and other compatible distributions, download:
 
-`audrune-0.7.4-1-x86_64.pkg.tar.zst`
+`audrune-0.7.5-1-x86_64.pkg.tar.zst`
 
 Open a terminal in your download directory:
 
 ```bash
 cd ~/Downloads
-sudo pacman -U ./audrune-0.7.4-1-x86_64.pkg.tar.zst
+sudo pacman -U ./audrune-0.7.5-1-x86_64.pkg.tar.zst
 ```
 
 Launch AUDRUNE:
@@ -196,7 +196,7 @@ Additional native Linux packages are planned.
 
 | Package | Intended distributions | Status |
 |---|---|---|
-| Pacman (`.pkg.tar.zst`) | Arch Linux, CachyOS, EndeavourOS, compatible distributions | v0.7.4-beta |
+| Pacman (`.pkg.tar.zst`) | Arch Linux, CachyOS, EndeavourOS, compatible distributions | v0.7.5-beta |
 | Portable (`.tar.gz`) | Compatible Linux x86-64 distributions | v0.7.1-beta |
 | Debian (`.deb`) | Debian, Ubuntu, Linux Mint | **Coming soon** |
 | RPM (`.rpm`) | Fedora, openSUSE, RHEL-compatible distributions | **Coming soon** |
@@ -228,9 +228,9 @@ If you don't have any local music yet, AUDRUNE includes a demo track you can use
 
 Press **Shift+L** to manage locations. Use A to add a folder, arrows and Enter to browse, S to select the current folder, D to remove a location (without deleting music), and I to select the import destination. Offline locations are marked. Restart AUDRUNE to reload the library after changes.
 
-AUDRUNE checks ~/Downloads at startup and every five seconds for supported audio files and ZIP archives containing supported audio extensions. Files must have been unmodified for at least 30 seconds. Press Y to import, N to skip for this session, or I to ignore that full path permanently. Imports copy tracks into the selected destination, skip identical files with matching names, and preserve existing files. ZIPs with unsafe paths are rejected. After a successful ZIP import with new tracks, a separate confirmation offers permanent deletion of the original archive; N, Enter or Esc keeps it.
+AUDRUNE checks ~/Downloads at startup and every five seconds for supported audio files and ZIP archives containing supported audio extensions. Files must have been unmodified for at least 30 seconds. Press Y to import, N to skip for this session, or I to ignore that full path permanently. Imports run in the background, organize tracks by artist and album metadata, and refresh the library after new tracks are added. Identical decoded audio in the destination album is skipped; distinct recordings are preserved. ZIPs with unsafe paths are rejected. A separate confirmation offers permanent deletion of fully processed audio-only downloads, including all-duplicate imports; N, Enter or Esc keeps the original. Archives with other entries are retained.
 
-Current beta limitations: imports are not yet organized into artist/album folders, library refresh requires a restart, successful imports retained in Downloads may prompt again on restart, and the download age check is heuristic. Duplicate detection is filename/content based within the destination, not library-wide.
+Current beta limitations: duplicate detection is exact decoded-sample comparison within the destination album, not library-wide or perceptual. Existing libraries are not automatically reorganized. Library rescans are synchronous. Retained downloads may prompt again after restart, and the download age check is heuristic.
 
 Press B to browse themes, use arrows to preview, Enter to save, and Esc to cancel. Themes: Tokyo Night, Tokyo Afterglow, Crimson Noir, Nebula, Catppuccin Mocha, Nord, Gruvbox, Dracula, Glacier, Amber CRT, Green Phosphor, Whimsigoth and Frutiger Aero.
 
@@ -354,7 +354,7 @@ Priorities and implementation details may change as the project matures.
 - [x] Automatic detection of downloaded audio and music ZIP archives
 - [x] Confirmation-based importing and matching-name/content duplicate detection
 - [x] Permanent ignore option for downloads
-- [x] Optional original ZIP deletion after successful import
+- [x] Optional original download deletion after successful import
 - [ ] Library search and filtering
 - [ ] Improved metadata handling
 - [ ] Library refresh and change detection
@@ -365,7 +365,7 @@ Priorities and implementation details may change as the project matures.
 - [ ] Album discovery and retailer matching
 - [ ] Browser-based purchase workflows
 - [ ] Authorized downloads of purchased music
-- [ ] Automatic organization of downloaded albums
+- [x] Automatic organization of downloaded albums
 - [ ] Integration of purchases into the local library
 
 Bandcamp and other digital retailers offering downloadable music are being considered for future integration.

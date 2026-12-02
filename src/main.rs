@@ -638,10 +638,7 @@ fn play_playlist_from(
     }
 }
 
-fn run(
-    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
-    songs: &[library::Song],
-) -> io::Result<()> {
+fn build_music(songs: &[library::Song]) -> MusicLibrary<'_> {
     // Organize music by artist, album, and track.
     let mut music: MusicLibrary = BTreeMap::new();
 
@@ -665,11 +662,25 @@ fn run(
         }
     }
 
+    music
+}
+
+fn run(
+    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    songs: &[library::Song],
+) -> io::Result<()> {
+    let mut songs = songs.to_vec();
+    let mut music = build_music(&songs);
     let mut app = App::new();
     let mut theme_index = themes::load();
     let mut show_themes = false;
     let mut pending_import: Option<PathBuf> = None;
-    let mut pending_delete: Option<(PathBuf, fs::Metadata)> = None;
+    let mut pending_delete: Option<(PathBuf, fs::Metadata, usize, usize)> = None;
+    let mut import_job = None::<(
+        PathBuf,
+        Option<fs::Metadata>,
+        std::sync::mpsc::Receiver<io::Result<importer::ImportResult>>,
+    )>;
     let mut seen_imports = std::collections::HashSet::new();
     let mut next_import_scan = std::time::Instant::now();
     let mut manager: Option<manager::Manager> = None;
@@ -682,8 +693,89 @@ fn run(
     let mut audio =
         player::AudioPlayer::new().map_err(|error| io::Error::other(error.to_string()))?;
 
+    macro_rules! refresh_library {
+        () => {{
+            match locations::load() {
+                Ok(roots) => {
+                    let playing = app
+                        .playing_track
+                        .as_ref()
+                        .and_then(|t| queued_song(&music, t))
+                        .map(|s| s.path.clone());
+                    let queue: Vec<_> = app
+                        .queue
+                        .iter()
+                        .filter_map(|t| queued_song(&music, t).map(|s| s.path.clone()))
+                        .collect();
+                    let next: Vec<_> = app
+                        .playlist_up_next
+                        .iter()
+                        .filter_map(|t| queued_song(&music, t).map(|s| s.path.clone()))
+                        .collect();
+                    drop(music);
+                    songs = library::scan_music(&roots);
+                    music = build_music(&songs);
+                    app.playing_track = playing.as_ref().and_then(|p| resolve_path(&music, p));
+                    if playing.is_some() && app.playing_track.is_none() {
+                        audio.stop();
+                        app.now_playing = None;
+                    }
+                    app.queue = queue
+                        .iter()
+                        .filter_map(|p| resolve_path(&music, p))
+                        .collect();
+                    app.playlist_up_next = next
+                        .iter()
+                        .filter_map(|p| resolve_path(&music, p))
+                        .collect();
+                    app.view = View::Artists;
+                    app.selected = 0;
+                    app.status = format!("Library refreshed: {} tracks", songs.len());
+                }
+                Err(e) => app.status = format!("Library refresh failed: {e}"),
+            }
+        }};
+    }
+
     loop {
+        if let Some((_, _, rx)) = &import_job {
+            let completed = match rx.try_recv() {
+                Ok(result) => Some(result),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    Some(Err(io::Error::other("Import worker stopped")))
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => None,
+            };
+            if let Some(completed) = completed {
+                let (path, original, _) = import_job.take().unwrap();
+                app.status = match completed {
+                    Ok(result) => {
+                        let n = result.imported;
+                        let duplicates = result.duplicates;
+                        if n + duplicates > 0 && result.retained_entries == 0 {
+                            if let Some(meta) = original.filter(|m| m.is_file()) {
+                                pending_delete = Some((path.clone(), meta, n, duplicates));
+                            }
+                        }
+                        if n > 0 {
+                            refresh_library!();
+                        }
+                        format!(
+                            "Imported {n}; skipped {duplicates} duplicates.{}",
+                            if result.retained_entries > 0 {
+                                " Original retained: archive contains other files."
+                            } else {
+                                ""
+                            }
+                        )
+                    }
+                    Err(e) => format!("Import error: {e}"),
+                };
+                seen_imports.insert(path);
+            }
+        }
         if next_import_scan <= std::time::Instant::now()
+            && import_job.is_none()
             && pending_import.is_none()
             && pending_delete.is_none()
             && manager.is_none()
@@ -983,7 +1075,7 @@ fn run(
                 frame.render_widget(prompt, popup);
             }
 
-            if let Some((path, _)) = &pending_delete {
+            if let Some((path, _, imported, duplicates)) = &pending_delete {
                 let a = frame.area();
                 let w = a.width.min(76);
                 let h = a.height.min(9);
@@ -995,7 +1087,8 @@ fn run(
                 };
                 frame.render_widget(Clear, area);
                 let message = format!(
-                    "Import complete. Delete original ZIP?
+                    "Imported: {imported} | Duplicates skipped: {duplicates}
+Delete original download?
 {}
 
 Y: permanently delete | N / Esc: keep",
@@ -1239,7 +1332,7 @@ Y: import | N: skip session | I: ignore forever",
                 continue;
             }
 
-            if let Some((path, original)) = &pending_delete {
+            if let Some((path, original, _, _)) = &pending_delete {
                 match key.code {
                     KeyCode::Char('y') | KeyCode::Char('Y') => {
                         use std::os::unix::fs::MetadataExt;
@@ -1250,12 +1343,12 @@ Y: import | N: skip session | I: ignore forever",
                                 || now.len() != original.len()
                                 || now.modified()? != original.modified()?
                             {
-                                return Err(io::Error::other("ZIP changed; keeping original"));
+                                return Err(io::Error::other("Download changed; keeping original"));
                             }
                             fs::remove_file(path)
                         }) {
-                            Ok(()) => "Original ZIP deleted. Restart to reload library.".into(),
-                            Err(e) => format!("ZIP not deleted: {e}"),
+                            Ok(()) => "Original download deleted.".into(),
+                            Err(e) => format!("Download not deleted: {e}"),
                         };
                         pending_delete = None;
                     }
@@ -1270,24 +1363,16 @@ Y: import | N: skip session | I: ignore forever",
                 match key.code {
                     KeyCode::Char('y') | KeyCode::Char('Y') => {
                         let original = fs::symlink_metadata(&path).ok();
-                        app.status = match locations::destination()
-                            .and_then(|d| importer::import(&path, &d))
-                        {
-                            Ok(n) => {
-                                if n > 0
-                                    && path
-                                        .extension()
-                                        .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
-                                {
-                                    if let Some(meta) = original.filter(|m| m.is_file()) {
-                                        pending_delete = Some((path.clone(), meta));
-                                    }
-                                }
-                                format!("Imported {n} tracks. Restart to reload library.")
-                            }
-                            Err(e) => format!("Import error: {e}"),
-                        };
-                        seen_imports.insert(path);
+                        let (tx, rx) = std::sync::mpsc::channel();
+                        let source = path.clone();
+                        std::thread::spawn(move || {
+                            let _ = tx.send(
+                                locations::destination()
+                                    .and_then(|d| importer::import(&source, &d)),
+                            );
+                        });
+                        import_job = Some((path.clone(), original, rx));
+                        app.status = "Importing music and checking duplicates...".into();
                         pending_import = None;
                     }
                     KeyCode::Char('i') | KeyCode::Char('I') => {
@@ -1312,7 +1397,7 @@ Y: import | N: skip session | I: ignore forever",
                     manager = None;
                 }
                 if refresh {
-                    app.status = "Library saved. Restart Audrune to reload tracks.".into();
+                    refresh_library!();
                 }
                 continue;
             }

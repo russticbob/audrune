@@ -1,3 +1,4 @@
+use lofty::{file::TaggedFileExt, prelude::Accessor, probe::Probe};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
@@ -56,7 +57,49 @@ pub fn candidates(dir: &Path) -> io::Result<Vec<PathBuf>> {
     paths.sort();
     Ok(paths)
 }
-fn copy_unique(mut input: impl Read, dest: &Path, size: u64) -> io::Result<bool> {
+fn safe_component(value: &str) -> String {
+    let clean: String = value
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let clean = clean.trim().trim_matches('.').trim();
+    if clean.is_empty() {
+        "Unknown".into()
+    } else {
+        clean.chars().take(60).collect()
+    }
+}
+// Compare decoded samples, not container metadata. Unsupported audio is never assumed identical.
+fn same_audio(data: &[u8], path: &Path) -> bool {
+    use rodio::{Decoder, Source};
+    let Ok(file) = File::open(path) else {
+        return false;
+    };
+    let Ok(mut a) = Decoder::new(std::io::Cursor::new(data.to_vec())) else {
+        return false;
+    };
+    let Ok(mut b) = Decoder::new(std::io::BufReader::new(file)) else {
+        return false;
+    };
+    if a.channels() != b.channels() || a.sample_rate() != b.sample_rate() {
+        return false;
+    }
+    let mut count = 0usize;
+    loop {
+        match (a.next(), b.next()) {
+            (Some(x), Some(y)) if x.to_bits() == y.to_bits() => count += 1,
+            (None, None) => return count > 0,
+            _ => return false,
+        }
+    }
+}
+fn copy_unique(mut input: impl Read, root: &Path, name: &Path, size: u64) -> io::Result<bool> {
     if size > LIMIT {
         return Err(io::Error::other("File exceeds import limit"));
     }
@@ -69,6 +112,57 @@ fn copy_unique(mut input: impl Read, dest: &Path, size: u64) -> io::Result<bool>
     if data.len() as u64 != size {
         return Err(io::Error::other("Unexpected track size"));
     }
+    let tagged = Probe::new(std::io::Cursor::new(&data))
+        .guess_file_type()
+        .and_then(|p| p.read().map_err(io::Error::other))
+        .map_err(io::Error::other)?;
+    let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
+    let artist = safe_component(
+        tag.and_then(|t| t.artist())
+            .as_deref()
+            .unwrap_or("Unknown Artist"),
+    );
+    let album = safe_component(
+        tag.and_then(|t| t.album())
+            .as_deref()
+            .unwrap_or("Unknown Album"),
+    );
+    let title = safe_component(tag.and_then(|t| t.title()).as_deref().unwrap_or_else(|| {
+        name.file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Unknown Track")
+    }));
+    let ext = name
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("audio")
+        .to_ascii_lowercase();
+    let filename = match tag.and_then(|t| t.track()) {
+        Some(n) => format!("{n:02} - {title}.{ext}"),
+        None => format!("{title}.{ext}"),
+    };
+    let root = root.canonicalize()?;
+    let mut dir = root.clone();
+    for component in [artist, album] {
+        dir.push(component);
+        match fs::create_dir(&dir) {
+            Ok(()) => {}
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+        if !fs::symlink_metadata(&dir)?.file_type().is_dir() {
+            return Err(io::Error::other("Unsafe album directory"));
+        }
+    }
+    // Check all regular audio files in this album, including differently named copies.
+    for entry in fs::read_dir(&dir)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file() && audio(&entry.path()) && same_audio(&data, &entry.path())
+        {
+            return Ok(false);
+        }
+    }
+    let dest = dir.join(filename);
     let stem = dest.file_stem().unwrap_or_default().to_string_lossy();
     let ext = dest.extension().unwrap_or_default().to_string_lossy();
     for n in 0..10000 {
@@ -99,16 +193,23 @@ fn copy_unique(mut input: impl Read, dest: &Path, size: u64) -> io::Result<bool>
     }
     Err(io::Error::other("Too many filename collisions"))
 }
-pub fn import(path: &Path, dest: &Path) -> io::Result<usize> {
+#[derive(Default)]
+pub struct ImportResult {
+    pub imported: usize,
+    pub duplicates: usize,
+    pub retained_entries: usize,
+}
+pub fn import(path: &Path, dest: &Path) -> io::Result<ImportResult> {
     if !dest.is_dir() {
         return Err(io::Error::other("Import destination offline"));
     }
     if audio(path) {
-        return Ok(copy_unique(
-            File::open(path)?,
-            &dest.join(path.file_name().unwrap()),
-            fs::metadata(path)?.len(),
-        )? as usize);
+        let added = copy_unique(File::open(path)?, dest, path, fs::metadata(path)?.len())?;
+        return Ok(ImportResult {
+            imported: added as usize,
+            duplicates: (!added) as usize,
+            retained_entries: 0,
+        });
     }
     let mut zip = zip::ZipArchive::new(File::open(path)?)?;
     if zip.len() > 10000 {
@@ -127,13 +228,17 @@ pub fn import(path: &Path, dest: &Path) -> io::Result<usize> {
     if total > LIMIT {
         return Err(io::Error::other("Archive exceeds import limit"));
     }
-    let mut count = 0;
+    let mut result = ImportResult::default();
     for i in 0..zip.len() {
         let mut f = zip.by_index(i)?;
         if !f.is_file() || !audio(Path::new(f.name()?.as_ref())) {
+            if !f.is_dir() {
+                result.retained_entries += 1;
+            }
             continue;
         }
         if f.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) {
+            result.retained_entries += 1;
             continue;
         }
         let name = f
@@ -141,9 +246,13 @@ pub fn import(path: &Path, dest: &Path) -> io::Result<usize> {
             .and_then(|p| p.file_name().map(|n| n.to_owned()))
             .ok_or_else(|| io::Error::other("Invalid filename"))?;
         let size = f.size();
-        count += copy_unique(&mut f, &dest.join(name), size)? as usize;
+        if copy_unique(&mut f, dest, Path::new(&name), size)? {
+            result.imported += 1;
+        } else {
+            result.duplicates += 1;
+        }
     }
-    Ok(count)
+    Ok(result)
 }
 
 pub fn ignored(path: &Path) -> bool {

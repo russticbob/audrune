@@ -11,6 +11,7 @@ use lofty::{
     probe::Probe,
 };
 
+#[derive(Clone)]
 pub struct Song {
     pub artist: String,
     pub album: String,
