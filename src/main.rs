@@ -1,3 +1,4 @@
+mod artwork;
 mod importer;
 mod library;
 mod locations;
@@ -278,6 +279,8 @@ fn main() -> io::Result<()> {
         return Err(error);
     }
 
+    let picker = ratatui_image::picker::Picker::from_query_stdio()
+        .unwrap_or_else(|_| ratatui_image::picker::Picker::halfblocks());
     let backend = CrosstermBackend::new(stdout);
 
     let mut terminal = match Terminal::new(backend) {
@@ -290,7 +293,7 @@ fn main() -> io::Result<()> {
         }
     };
 
-    let result = run(&mut terminal, &songs);
+    let result = run(&mut terminal, &songs, picker);
 
     let _ = disable_raw_mode();
     let _ = execute!(terminal.backend_mut(), LeaveAlternateScreen);
@@ -668,7 +671,10 @@ fn build_music(songs: &[library::Song]) -> MusicLibrary<'_> {
 fn run(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     songs: &[library::Song],
+    picker: ratatui_image::picker::Picker,
 ) -> io::Result<()> {
+    let mut artwork_path: Option<PathBuf> = None;
+    let mut cover = None;
     let mut songs = songs.to_vec();
     let mut music = build_music(&songs);
     let mut app = App::new();
@@ -852,6 +858,29 @@ fn run(
             "Playing".into()
         };
 
+        let track_path = app
+            .playing_track
+            .as_ref()
+            .and_then(|track| queued_song(&music, track))
+            .map(|song| song.path.clone());
+        if track_path != artwork_path {
+            cover = track_path
+                .as_deref()
+                .and_then(|path| {
+                    artwork::resolve(path).or_else(|| {
+                        if path
+                            .file_name()
+                            .is_some_and(|name| name == "audrune-demo.flac")
+                        {
+                            artwork::demo_cover()
+                        } else {
+                            artwork::fallback()
+                        }
+                    })
+                })
+                .map(|image| picker.new_resize_protocol(image));
+            artwork_path = track_path;
+        }
         let theme = themes::THEMES[theme_index];
         terminal.draw(|frame| {
             let sections = Layout::default()
@@ -986,7 +1015,31 @@ fn run(
                         .border_style(Style::default().fg(theme.border)),
                 );
 
-            frame.render_widget(details, player_sections[0]);
+            let area = player_sections[0];
+            if let Some(cover) = cover.as_mut().filter(|_| {
+                area.width >= 48
+                    && area.height >= 12
+                    && !app.show_help
+                    && !show_themes
+                    && manager.is_none()
+                    && pending_import.is_none()
+                    && pending_delete.is_none()
+                    && app.naming_playlist.is_none()
+                    && app.pending_playlist_action.is_none()
+            }) {
+                let panels =
+                    Layout::horizontal([Constraint::Min(24), Constraint::Length(24)]).split(area);
+                frame.render_widget(details, panels[0]);
+                let border = Block::default()
+                    .title(" COVER ")
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(theme.border));
+                let inner = border.inner(panels[1]);
+                frame.render_widget(border, panels[1]);
+                frame.render_stateful_widget(ratatui_image::StatefulImage::default(), inner, cover);
+            } else {
+                frame.render_widget(details, area);
+            }
 
             // Live progress bar.
             let progress_bar = Gauge::default()

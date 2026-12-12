@@ -1,3 +1,7 @@
+<div align="center">
+  <img src="assets/artwork/fallback.png" width="220" alt="AUDRUNE logo">
+</div>
+
 # AUDRUNE
 
 **Your terminal. Your music.**
