@@ -675,6 +675,14 @@ fn run(
 ) -> io::Result<()> {
     let mut artwork_path: Option<PathBuf> = None;
     let mut cover = None;
+    let mut online = artwork::online_enabled();
+    let mut art_job = None::<(
+        PathBuf,
+        std::sync::mpsc::Receiver<Result<Option<image::DynamicImage>, ()>>,
+    )>;
+    let mut attempted = std::collections::HashSet::new();
+    let mut needs_online = false;
+    let mut art_error = false;
     let mut songs = songs.to_vec();
     let mut music = build_music(&songs);
     let mut app = App::new();
@@ -858,28 +866,62 @@ fn run(
             "Playing".into()
         };
 
-        let track_path = app
+        let song = app
             .playing_track
             .as_ref()
-            .and_then(|track| queued_song(&music, track))
-            .map(|song| song.path.clone());
+            .and_then(|track| queued_song(&music, track));
+        let track_path = song.map(|s| s.path.clone());
         if track_path != artwork_path {
-            cover = track_path
-                .as_deref()
-                .and_then(|path| {
-                    artwork::resolve(path).or_else(|| {
-                        if path
-                            .file_name()
-                            .is_some_and(|name| name == "audrune-demo.flac")
-                        {
+            art_error = false;
+            needs_online = false;
+            cover = song
+                .and_then(|s| {
+                    let demo = s.path.file_name().is_some_and(|n| n == "audrune-demo.flac");
+                    let local = artwork::resolve(&s.path).or_else(|| {
+                        if demo {
                             artwork::demo_cover()
                         } else {
-                            artwork::fallback()
+                            artwork::cached(&s.artist, &s.album)
                         }
-                    })
+                    });
+                    needs_online = local.is_none() && !demo;
+                    local.or_else(artwork::fallback)
                 })
-                .map(|image| picker.new_resize_protocol(image));
-            artwork_path = track_path;
+                .map(|img| picker.new_resize_protocol(img));
+            artwork_path = track_path.clone();
+        }
+        if let Some((path, rx)) = &art_job {
+            match rx.try_recv() {
+                Ok(result) => {
+                    if online && Some(path) == track_path.as_ref() {
+                        art_error = result.is_err();
+                        if let Ok(Some(img)) = result {
+                            cover = Some(picker.new_resize_protocol(img));
+                            needs_online = false;
+                        }
+                    }
+                    art_job = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => art_job = None,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        if online && needs_online && art_job.is_none() {
+            if let Some(s) = song {
+                let key = (s.artist.clone(), s.album.clone());
+                if let Some(img) = artwork::cached(&s.artist, &s.album) {
+                    cover = Some(picker.new_resize_protocol(img));
+                    needs_online = false;
+                } else if attempted.insert(key.clone()) {
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    art_job = Some((s.path.clone(), rx));
+                    std::thread::spawn(move || {
+                        let result = artwork::fetch(&key.0, &key.1);
+                        std::thread::sleep(std::time::Duration::from_millis(1100));
+                        let _ = tx.send(result);
+                    });
+                }
+            }
         }
         let theme = themes::THEMES[theme_index];
         terminal.draw(|frame| {
@@ -965,10 +1007,11 @@ fn run(
             // Prioritize the title when vertical space is limited. Wrapped titles
             // need room; statistics are secondary and can disappear on short screens.
             let mut info = format!(
-                "Repeat: {}  |  Shuffle: {}\nStatus: {}\n\nNOW PLAYING\n{}",
+                "Repeat: {}  |  Shuffle: {}\nStatus: {}\nArt discovery: {} [Shift+O]\n\nNOW PLAYING\n{}",
                 app.repeat_mode.label(),
                 app.shuffle_mode.label(),
                 playback_status,
+                if !online { "OFF" } else if art_job.is_some() { "ON · searching" } else if art_error { "ON · service unavailable" } else if needs_online { "ON · no cover found" } else { "ON" },
                 playing,
             );
 
@@ -1231,9 +1274,9 @@ Y: import | N: skip session | I: ignore forever",
                 let area = frame.area();
                 let popup = ratatui::layout::Rect {
                     x: area.x + area.width.saturating_sub(66) / 2,
-                    y: area.y + area.height.saturating_sub(24) / 2,
+                    y: area.y + area.height.saturating_sub(28) / 2,
                     width: area.width.min(66),
-                    height: area.height.min(26),
+                    height: area.height.min(28),
                 };
                 frame.render_widget(Clear, popup);
                 let help = Paragraph::new(concat!(
@@ -1260,6 +1303,8 @@ Y: import | N: skip session | I: ignore forever",
 ",
                     "B             Browse themes
 ",
+                    "Shift+O       Toggle art discovery\n",
+                    "Shift+K       Clear downloaded artwork cache\n",
                     "Q             Quit AUDRUNE\n",
                     "? or Esc      Close help",
                 ))
@@ -1488,6 +1533,33 @@ Y: import | N: skip session | I: ignore forever",
             match key.code {
                 KeyCode::Char('?') => app.show_help = true,
                 KeyCode::Char('b') => show_themes = true,
+                KeyCode::Char('K') => {
+                    app.status = if online || art_job.is_some() {
+                        "Disable art discovery and wait for downloads before clearing cache".into()
+                    } else {
+                        match artwork::clear_cache() {
+                            Ok(n) => {
+                                attempted.clear();
+                                artwork_path = None;
+                                format!("Cleared {n} cached covers")
+                            }
+                            Err(e) => e.to_string(),
+                        }
+                    };
+                }
+                KeyCode::Char('O') => match artwork::set_online(!online) {
+                    Ok(()) => {
+                        online = !online;
+                        art_error = false;
+                        attempted.clear();
+                        app.status = if online {
+                            "Art discovery enabled (MusicBrainz / Cover Art Archive)".into()
+                        } else {
+                            "Art discovery disabled".into()
+                        };
+                    }
+                    Err(e) => app.status = e.to_string(),
+                },
                 KeyCode::Char('L') => match manager::Manager::new() {
                     Ok(m) => manager = Some(m),
                     Err(e) => app.status = e.to_string(),

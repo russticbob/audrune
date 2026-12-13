@@ -4,7 +4,7 @@
 
 # AUDRUNE
 
-**Your terminal. Your music.**
+**Your terminal. Your music. Your rules.**
 
 A modern, keyboard-driven music player for Linux, written in Rust.
 
@@ -43,6 +43,17 @@ The application is currently in public beta, with functional local music playbac
 - **Downloads importer:** Confirm imports of audio files and music ZIP archives.
 - **Keyboard-first controls:** Navigate and control playback without a mouse.
 - **Included demo track:** Try AUDRUNE immediately, even without a music library.
+
+### Album artwork
+
+**Provider policy:** Audrune favors open services. Any future proprietary artwork providers will require a separate, disabled-by-default opt-in. If proprietary services conflict with your values, we encourage you to leave them disabled. Playback works without any online provider. MusicBrainz metadata is open, but individual cover images may be copyrighted.
+
+
+Audrune checks embedded artwork, nearby cover files and its local cache before using its branded fallback. Art discovery is **off by default**. Press **Shift+O** to opt in or out; the choice persists. Artist and album names are sent to MusicBrainz, and matching covers are requested from Cover Art Archive in a background worker. No audio files or local paths are uploaded. These services receive ordinary connection metadata such as your IP address. Disabling retrieval cannot undo a request already in flight.
+
+Downloaded covers are cached in `$XDG_CACHE_HOME/audrune/artwork` (normally `~/.cache/audrune/artwork`). Disable art discovery and press **Shift+K** to clear downloaded covers. Original music files are never modified.
+
+Kitty is recommended for native image rendering. Compatible terminals may use Kitty, Sixel or iTerm2 graphics; other terminals use Unicode half-block rendering with lower fidelity. No external image overlay is required. Native rendering has been tested in Kitty.
 
 ### Supported Audio Formats
 
@@ -470,6 +481,6 @@ The bundled demo recording is a separate creative asset and is not automatically
 
 ---
 
-**AUDRUNE — Your terminal. Your music.**
+**AUDRUNE — Your terminal. Your music. Your rules.**
 
 *Made for Linux. Powered by Rust. Best enjoyed loud.*
