@@ -101,6 +101,33 @@ fn cache_path(artist: &str, album: &str) -> Option<std::path::PathBuf> {
 pub fn cached(artist: &str, album: &str) -> Option<DynamicImage> {
     load_file(&cache_path(artist, album)?)
 }
+
+/// Materialize artwork for desktop media integrations as a stable local file URL.
+pub fn mpris_art_url(track: &Path, artist: &str, album: &str) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .filter(|p| !p.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|p| std::path::PathBuf::from(p).join(".cache")))?;
+    let key = track.to_string_lossy();
+    let id = Sha256::digest(key.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let target = base.join("audrune/mpris-artwork").join(format!("{id}.png"));
+    if !target.is_file() {
+        let demo = track.file_name().is_some_and(|n| n == "audrune-demo.flac");
+        let image = resolve(track)
+            .or_else(|| cached(artist, album))
+            .or_else(|| if demo { demo_cover() } else { None })
+            .or_else(fallback)?;
+        fs::create_dir_all(target.parent()?).ok()?;
+        let tmp = target.with_extension(format!("{}.tmp", std::process::id()));
+        image.save_with_format(&tmp, image::ImageFormat::Png).ok()?;
+        fs::rename(&tmp, &target).ok()?;
+    }
+    url::Url::from_file_path(target).ok().map(|u| u.to_string())
+}
 fn quoted(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }

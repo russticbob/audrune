@@ -3,6 +3,7 @@ mod importer;
 mod library;
 mod locations;
 mod manager;
+mod mpris;
 mod player;
 mod themes;
 
@@ -751,7 +752,67 @@ fn run(
         }};
     }
 
+    let (media_state, media_rx) = mpris::start();
     loop {
+        for cmd in media_rx.try_iter() {
+            use mpris::Command::*;
+            match cmd {
+                Next => advance(&mut app, &mut audio, &music),
+                Previous => {
+                    if let Some(current) = app.playing_track.clone() {
+                        if audio.position() > Duration::from_secs(3) {
+                            let _ = audio.seek_to(Duration::ZERO);
+                        } else if current.index > 0 {
+                            if let Some(song) = music
+                                .get(&current.artist)
+                                .and_then(|a| a.get(&current.album))
+                                .and_then(|tracks| tracks.get(current.index - 1))
+                            {
+                                start_track(&mut app, &mut audio, song, current.index - 1);
+                            }
+                        } else {
+                            let _ = audio.seek_to(Duration::ZERO);
+                        }
+                    }
+                }
+                Stop => {
+                    audio.stop();
+                    app.now_playing = None;
+                    app.playing_track = None;
+                    app.playlist_up_next.clear();
+                    app.playlist_playing = false;
+                    app.status = "Stopped".into();
+                }
+                Play if app.now_playing.is_some() && audio.is_paused() => audio.toggle_pause(),
+                Pause if app.now_playing.is_some() && !audio.is_paused() => audio.toggle_pause(),
+                Toggle if app.now_playing.is_some() => audio.toggle_pause(),
+                Seek(delta) => {
+                    let pos = audio.position().as_micros() as i64;
+                    let max = audio
+                        .duration()
+                        .map(|d| d.as_micros() as i64)
+                        .unwrap_or(i64::MAX);
+                    let _ = audio.seek_to(Duration::from_micros(
+                        pos.saturating_add(delta).clamp(0, max) as u64,
+                    ));
+                }
+                Position(id, pos) => {
+                    if app
+                        .playing_track
+                        .as_ref()
+                        .and_then(|t| queued_song(&music, t))
+                        .is_some_and(|s| mpris::track_id(&s.path.to_string_lossy()) == id)
+                    {
+                        let max = audio
+                            .duration()
+                            .map(|d| d.as_micros() as i64)
+                            .unwrap_or(i64::MAX);
+                        let _ = audio.seek_to(Duration::from_micros(pos.clamp(0, max) as u64));
+                    }
+                }
+                _ => {}
+            }
+        }
         if let Some((_, _, rx)) = &import_job {
             let completed = match rx.try_recv() {
                 Ok(result) => Some(result),
@@ -870,6 +931,21 @@ fn run(
             .playing_track
             .as_ref()
             .and_then(|track| queued_song(&music, track));
+        let media_art_url = song.and_then(|s| artwork::mpris_art_url(&s.path, &s.artist, &s.album));
+        *media_state.lock().unwrap() = mpris::State {
+            track: song.map(|s| {
+                (
+                    s.path.to_string_lossy().into_owned(),
+                    s.artist.clone(),
+                    s.album.clone(),
+                    s.title.clone(),
+                    duration.unwrap_or(s.duration).as_micros() as i64,
+                )
+            }),
+            playing: !audio.is_paused() && !audio.is_finished(),
+            position: position.as_micros() as i64,
+            art_url: media_art_url,
+        };
         let track_path = song.map(|s| s.path.clone());
         if track_path != artwork_path {
             art_error = false;

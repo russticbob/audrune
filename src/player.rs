@@ -59,7 +59,7 @@ impl AudioPlayer {
         self.seek_to(target)
     }
 
-    fn seek_to(&mut self, target: Duration) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn seek_to(&mut self, target: Duration) -> Result<(), Box<dyn std::error::Error>> {
         let Some(path) = self.current_path.as_ref() else {
             return Ok(());
         };
