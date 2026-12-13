@@ -1,7 +1,9 @@
+mod artwork;
 mod importer;
 mod library;
 mod locations;
 mod manager;
+mod mpris;
 mod player;
 mod themes;
 
@@ -42,6 +44,7 @@ use ratatui::{
     backend::CrosstermBackend,
     layout::{Constraint, Direction, Layout},
     style::{Modifier, Style},
+    text::{Line, Span, Text},
     widgets::{Block, Borders, Clear, Gauge, List, ListItem, ListState, Paragraph},
 };
 
@@ -278,6 +281,8 @@ fn main() -> io::Result<()> {
         return Err(error);
     }
 
+    let picker = ratatui_image::picker::Picker::from_query_stdio()
+        .unwrap_or_else(|_| ratatui_image::picker::Picker::halfblocks());
     let backend = CrosstermBackend::new(stdout);
 
     let mut terminal = match Terminal::new(backend) {
@@ -290,7 +295,7 @@ fn main() -> io::Result<()> {
         }
     };
 
-    let result = run(&mut terminal, &songs);
+    let result = run(&mut terminal, &songs, picker);
 
     let _ = disable_raw_mode();
     let _ = execute!(terminal.backend_mut(), LeaveAlternateScreen);
@@ -668,7 +673,18 @@ fn build_music(songs: &[library::Song]) -> MusicLibrary<'_> {
 fn run(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     songs: &[library::Song],
+    picker: ratatui_image::picker::Picker,
 ) -> io::Result<()> {
+    let mut artwork_path: Option<PathBuf> = None;
+    let mut cover = None;
+    let mut online = artwork::online_enabled();
+    let mut art_job = None::<(
+        PathBuf,
+        std::sync::mpsc::Receiver<Result<Option<image::DynamicImage>, ()>>,
+    )>;
+    let mut attempted = std::collections::HashSet::new();
+    let mut needs_online = false;
+    let mut art_error = false;
     let mut songs = songs.to_vec();
     let mut music = build_music(&songs);
     let mut app = App::new();
@@ -737,7 +753,67 @@ fn run(
         }};
     }
 
+    let (media_state, media_rx) = mpris::start();
     loop {
+        for cmd in media_rx.try_iter() {
+            use mpris::Command::*;
+            match cmd {
+                Next => advance(&mut app, &mut audio, &music),
+                Previous => {
+                    if let Some(current) = app.playing_track.clone() {
+                        if audio.position() > Duration::from_secs(3) {
+                            let _ = audio.seek_to(Duration::ZERO);
+                        } else if current.index > 0 {
+                            if let Some(song) = music
+                                .get(&current.artist)
+                                .and_then(|a| a.get(&current.album))
+                                .and_then(|tracks| tracks.get(current.index - 1))
+                            {
+                                start_track(&mut app, &mut audio, song, current.index - 1);
+                            }
+                        } else {
+                            let _ = audio.seek_to(Duration::ZERO);
+                        }
+                    }
+                }
+                Stop => {
+                    audio.stop();
+                    app.now_playing = None;
+                    app.playing_track = None;
+                    app.playlist_up_next.clear();
+                    app.playlist_playing = false;
+                    app.status = "Stopped".into();
+                }
+                Play if app.now_playing.is_some() && audio.is_paused() => audio.toggle_pause(),
+                Pause if app.now_playing.is_some() && !audio.is_paused() => audio.toggle_pause(),
+                Toggle if app.now_playing.is_some() => audio.toggle_pause(),
+                Seek(delta) => {
+                    let pos = audio.position().as_micros() as i64;
+                    let max = audio
+                        .duration()
+                        .map(|d| d.as_micros() as i64)
+                        .unwrap_or(i64::MAX);
+                    let _ = audio.seek_to(Duration::from_micros(
+                        pos.saturating_add(delta).clamp(0, max) as u64,
+                    ));
+                }
+                Position(id, pos) => {
+                    if app
+                        .playing_track
+                        .as_ref()
+                        .and_then(|t| queued_song(&music, t))
+                        .is_some_and(|s| mpris::track_id(&s.path.to_string_lossy()) == id)
+                    {
+                        let max = audio
+                            .duration()
+                            .map(|d| d.as_micros() as i64)
+                            .unwrap_or(i64::MAX);
+                        let _ = audio.seek_to(Duration::from_micros(pos.clamp(0, max) as u64));
+                    }
+                }
+                _ => {}
+            }
+        }
         if let Some((_, _, rx)) = &import_job {
             let completed = match rx.try_recv() {
                 Ok(result) => Some(result),
@@ -852,6 +928,78 @@ fn run(
             "Playing".into()
         };
 
+        let song = app
+            .playing_track
+            .as_ref()
+            .and_then(|track| queued_song(&music, track));
+        let media_art_url = song.and_then(|s| artwork::mpris_art_url(&s.path, &s.artist, &s.album));
+        *media_state.lock().unwrap() = mpris::State {
+            track: song.map(|s| {
+                (
+                    s.path.to_string_lossy().into_owned(),
+                    s.artist.clone(),
+                    s.album.clone(),
+                    s.title.clone(),
+                    duration.unwrap_or(s.duration).as_micros() as i64,
+                )
+            }),
+            playing: !audio.is_paused() && !audio.is_finished(),
+            position: position.as_micros() as i64,
+            art_url: media_art_url,
+        };
+        let track_path = song.map(|s| s.path.clone());
+        if track_path != artwork_path {
+            art_error = false;
+            needs_online = false;
+            cover = song
+                .and_then(|s| {
+                    let demo = s.path.file_name().is_some_and(|n| n == "audrune-demo.flac");
+                    let local = artwork::resolve(&s.path).or_else(|| {
+                        if demo {
+                            artwork::demo_cover()
+                        } else {
+                            artwork::cached(&s.artist, &s.album)
+                        }
+                    });
+                    needs_online = local.is_none() && !demo;
+                    local.or_else(artwork::fallback)
+                })
+                .map(|img| picker.new_resize_protocol(img));
+            artwork_path = track_path.clone();
+        }
+        if let Some((path, rx)) = &art_job {
+            match rx.try_recv() {
+                Ok(result) => {
+                    if online && Some(path) == track_path.as_ref() {
+                        art_error = result.is_err();
+                        if let Ok(Some(img)) = result {
+                            cover = Some(picker.new_resize_protocol(img));
+                            needs_online = false;
+                        }
+                    }
+                    art_job = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => art_job = None,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        if online && needs_online && art_job.is_none() {
+            if let Some(s) = song {
+                let key = (s.artist.clone(), s.album.clone());
+                if let Some(img) = artwork::cached(&s.artist, &s.album) {
+                    cover = Some(picker.new_resize_protocol(img));
+                    needs_online = false;
+                } else if attempted.insert(key.clone()) {
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    art_job = Some((s.path.clone(), rx));
+                    std::thread::spawn(move || {
+                        let result = artwork::fetch(&key.0, &key.1);
+                        std::thread::sleep(std::time::Duration::from_millis(1100));
+                        let _ = tx.send(result);
+                    });
+                }
+            }
+        }
         let theme = themes::THEMES[theme_index];
         terminal.draw(|frame| {
             let sections = Layout::default()
@@ -927,6 +1075,7 @@ fn run(
             let album_count: usize = music.values().map(|albums| albums.len()).sum();
 
             let playing = app.now_playing.as_deref().unwrap_or("Nothing playing");
+            let visualizer_levels = audio.visualizer_bars(48);
 
             let player_sections = Layout::default()
                 .direction(Direction::Vertical)
@@ -935,48 +1084,57 @@ fn run(
 
             // Prioritize the title when vertical space is limited. Wrapped titles
             // need room; statistics are secondary and can disappear on short screens.
-            let mut info = format!(
-                "Repeat: {}  |  Shuffle: {}\nStatus: {}\n\nNOW PLAYING\n{}",
+            let info = format!(
+                "Repeat: {}  |  Shuffle: {}\nStatus: {}\nArt discovery: {} [Shift+O]\n\nNOW PLAYING\n{}\n\nSPECTRUM",
                 app.repeat_mode.label(),
                 app.shuffle_mode.label(),
                 playback_status,
+                if !online { "OFF" } else if art_job.is_some() { "ON · searching" } else if art_error { "ON · service unavailable" } else if needs_online { "ON · no cover found" } else { "ON" },
                 playing,
             );
 
-            info.push_str(&format!("\n\nQUEUE: {} track(s)", app.queue.len()));
+            let mut info_lines: Vec<Line> = info.lines().map(Line::from).collect();
+            // Four-row vertical bars make the visualizer read like a real spectrum,
+            // while retaining the active theme's accent palette.
+            for row in (0..4).rev() {
+                let spectrum_spans = visualizer_levels.iter().enumerate().map(|(i, level)| {
+                    let color = match i % 3 {
+                        0 => theme.accent,
+                        1 => theme.border,
+                        _ => theme.muted,
+                    };
+                    let threshold = (row + 1) * 2;
+                    let glyph = if *level >= threshold { "█" }
+                        else if *level + 1 == threshold { "▄" }
+                        else { " " };
+                    Span::styled(glyph, Style::default().fg(color))
+                }).collect::<Vec<_>>();
+                info_lines.push(Line::from(spectrum_spans));
+            }
+            info_lines.push(Line::from(""));
+            info_lines.push(Line::from(format!("QUEUE: {} track(s)", app.queue.len())));
             for (index, queued) in app.queue.iter().take(3).enumerate() {
                 if let Some(song) = queued_song(&music, queued) {
-                    info.push_str(&format!(
-                        "\n{}. {} — {}",
-                        index + 1,
-                        song.artist,
-                        song.title
-                    ));
+                    info_lines.push(Line::from(format!("{}. {} — {}", index + 1, song.artist, song.title)));
                 }
             }
             if let Some(name) = &app.active_playlist {
-                info.push_str(&format!("\nACTIVE PLAYLIST: {name}"));
+                info_lines.push(Line::from(format!("ACTIVE PLAYLIST: {name}")));
             }
             if !app.playlist_up_next.is_empty() {
-                info.push_str(&format!(
-                    "\nPLAYLIST UP NEXT: {}",
-                    app.playlist_up_next.len()
-                ));
+                info_lines.push(Line::from(format!("PLAYLIST UP NEXT: {}", app.playlist_up_next.len())));
             }
             if app.queue.len() > 3 {
-                info.push_str(&format!("\n... and {} more", app.queue.len() - 3));
+                info_lines.push(Line::from(format!("... and {} more", app.queue.len() - 3)));
             }
-
             if player_sections[0].height >= 22 {
-                info.push_str(&format!(
-                    "\n\nArtists: {}\nAlbums: {}\nTracks: {}",
-                    music.len(),
-                    album_count,
-                    songs.len(),
-                ));
+                info_lines.push(Line::from(""));
+                info_lines.push(Line::from(format!("Artists: {}", music.len())));
+                info_lines.push(Line::from(format!("Albums: {}", album_count)));
+                info_lines.push(Line::from(format!("Tracks: {}", songs.len())));
             }
 
-            let details = Paragraph::new(info)
+            let details = Paragraph::new(Text::from(info_lines))
                 .wrap(ratatui::widgets::Wrap { trim: true })
                 .style(Style::default().fg(theme.text))
                 .block(
@@ -986,7 +1144,31 @@ fn run(
                         .border_style(Style::default().fg(theme.border)),
                 );
 
-            frame.render_widget(details, player_sections[0]);
+            let area = player_sections[0];
+            if let Some(cover) = cover.as_mut().filter(|_| {
+                area.width >= 48
+                    && area.height >= 12
+                    && !app.show_help
+                    && !show_themes
+                    && manager.is_none()
+                    && pending_import.is_none()
+                    && pending_delete.is_none()
+                    && app.naming_playlist.is_none()
+                    && app.pending_playlist_action.is_none()
+            }) {
+                let panels =
+                    Layout::horizontal([Constraint::Min(24), Constraint::Length(24)]).split(area);
+                frame.render_widget(details, panels[0]);
+                let border = Block::default()
+                    .title(" COVER ")
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(theme.border));
+                let inner = border.inner(panels[1]);
+                frame.render_widget(border, panels[1]);
+                frame.render_stateful_widget(ratatui_image::StatefulImage::default(), inner, cover);
+            } else {
+                frame.render_widget(details, area);
+            }
 
             // Live progress bar.
             let progress_bar = Gauge::default()
@@ -1178,9 +1360,9 @@ Y: import | N: skip session | I: ignore forever",
                 let area = frame.area();
                 let popup = ratatui::layout::Rect {
                     x: area.x + area.width.saturating_sub(66) / 2,
-                    y: area.y + area.height.saturating_sub(24) / 2,
+                    y: area.y + area.height.saturating_sub(28) / 2,
                     width: area.width.min(66),
-                    height: area.height.min(26),
+                    height: area.height.min(28),
                 };
                 frame.render_widget(Clear, popup);
                 let help = Paragraph::new(concat!(
@@ -1207,6 +1389,8 @@ Y: import | N: skip session | I: ignore forever",
 ",
                     "B             Browse themes
 ",
+                    "Shift+O       Toggle art discovery\n",
+                    "Shift+K       Clear downloaded artwork cache\n",
                     "Q             Quit AUDRUNE\n",
                     "? or Esc      Close help",
                 ))
@@ -1435,6 +1619,33 @@ Y: import | N: skip session | I: ignore forever",
             match key.code {
                 KeyCode::Char('?') => app.show_help = true,
                 KeyCode::Char('b') => show_themes = true,
+                KeyCode::Char('K') => {
+                    app.status = if online || art_job.is_some() {
+                        "Disable art discovery and wait for downloads before clearing cache".into()
+                    } else {
+                        match artwork::clear_cache() {
+                            Ok(n) => {
+                                attempted.clear();
+                                artwork_path = None;
+                                format!("Cleared {n} cached covers")
+                            }
+                            Err(e) => e.to_string(),
+                        }
+                    };
+                }
+                KeyCode::Char('O') => match artwork::set_online(!online) {
+                    Ok(()) => {
+                        online = !online;
+                        art_error = false;
+                        attempted.clear();
+                        app.status = if online {
+                            "Art discovery enabled (MusicBrainz / Cover Art Archive)".into()
+                        } else {
+                            "Art discovery disabled".into()
+                        };
+                    }
+                    Err(e) => app.status = e.to_string(),
+                },
                 KeyCode::Char('L') => match manager::Manager::new() {
                     Ok(m) => manager = Some(m),
                     Err(e) => app.status = e.to_string(),

@@ -1,6 +1,10 @@
+<div align="center">
+  <img src="assets/artwork/fallback.png" width="220" alt="AUDRUNE logo">
+</div>
+
 # AUDRUNE
 
-**Your terminal. Your music.**
+**Your terminal. Your music. Your rules.**
 
 A modern, keyboard-driven music player for Linux, written in Rust.
 
@@ -8,7 +12,7 @@ AUDRUNE brings local music libraries, playlist management, playback queues, and 
 
 Built for Linux users who want control over their music without leaving the terminal.
 
-**Latest version: v0.7.5-beta** · **License: GPLv3** · **Platform: Linux**
+**Latest version: v0.8.0-beta** · **License: GPLv3** · **Platform: Linux**
 
 [Download AUDRUNE](https://github.com/russticbob/audrune/releases) · [Report a Bug](https://github.com/russticbob/audrune/issues) · [Source Code](https://github.com/russticbob/audrune)
 
@@ -33,12 +37,26 @@ The application is currently in public beta, with functional local music playbac
 - **Playback queue:** Manage upcoming tracks with automatic advancement.
 - **Shuffle and repeat:** Choose how your music plays.
 - **Playlists:** Create and manage `.m3u8` playlists.
-- **Now Playing:** View the current track, duration, and playback progress.
+- **Now Playing:** View the current track, duration, playback progress, and a live audio spectrum visualizer.
+- **Linux desktop integration:** MPRIS support exposes playback controls, track metadata, position, and locally available album artwork to desktop media controls.
 - **13 selectable themes:** Live previews and persistent preferences.
 - **Multiple library locations:** Add or remove directories, including external drives.
 - **Downloads importer:** Confirm imports of audio files and music ZIP archives.
 - **Keyboard-first controls:** Navigate and control playback without a mouse.
 - **Included demo track:** Try AUDRUNE immediately, even without a music library.
+
+### Album artwork
+
+**Provider policy:** Audrune favors open services. Any future proprietary artwork providers will require a separate, disabled-by-default opt-in. If proprietary services conflict with your values, we encourage you to leave them disabled. Playback works without any online provider. MusicBrainz metadata is open, but individual cover images may be copyrighted.
+
+
+Audrune checks embedded artwork, nearby cover files and its local cache before using its branded fallback. Art discovery is **off by default**. Press **Shift+O** to opt in or out; the choice persists. Artist and album names are sent to MusicBrainz, and matching covers are requested from Cover Art Archive in a background worker. No audio files or local paths are uploaded. These services receive ordinary connection metadata such as your IP address. Disabling retrieval cannot undo a request already in flight.
+
+Downloaded covers are cached in `$XDG_CACHE_HOME/audrune/artwork` (normally `~/.cache/audrune/artwork`). Disable art discovery and press **Shift+K** to clear downloaded covers. Original music files are never modified.
+
+Kitty is recommended for native image rendering. Compatible terminals may use Kitty, Sixel or iTerm2 graphics; other terminals use Unicode half-block rendering with lower fidelity. No external image overlay is required. Native rendering has been tested in Kitty.
+
+On Linux desktops with a session D-Bus, AUDRUNE also publishes an MPRIS player for desktop media controls. Compatible clients can control playback and read track metadata, position, and the locally available artwork URL. MPRIS support does not require a separate desktop application.
 
 ### Supported Audio Formats
 
@@ -57,11 +75,11 @@ Playback compatibility depends on the audio backend and supported codecs. Full c
 
 ## Screenshots
 
-Screenshots of the library browser and Now Playing interface are coming soon.
+Screenshots of the current library browser and Now Playing interface will be added to this section.
 
 ## Installation
 
-**Current release: v0.7.5-beta**
+**Current release: v0.8.0-beta**
 
 AUDRUNE currently targets **Linux x86-64**.
 
@@ -71,13 +89,13 @@ Download release packages from the [AUDRUNE GitHub Releases](https://github.com/
 
 For Arch Linux, CachyOS, EndeavourOS, and other compatible distributions, download:
 
-`audrune-0.7.5-1-x86_64.pkg.tar.zst`
+`audrune-0.8.0-1-x86_64.pkg.tar.zst`
 
 Open a terminal in your download directory:
 
 ```bash
 cd ~/Downloads
-sudo pacman -U ./audrune-0.7.5-1-x86_64.pkg.tar.zst
+sudo pacman -U ./audrune-0.8.0-1-x86_64.pkg.tar.zst
 ```
 
 Launch AUDRUNE:
@@ -90,23 +108,23 @@ Pacman handles the package's declared runtime dependencies.
 
 ### Other Linux Distributions
 
-For Ubuntu, Debian, Linux Mint, Fedora, openSUSE, and other compatible Linux distributions, use the older v0.7.1-beta portable Linux archive or build the current version from source.
+For Ubuntu, Debian, Linux Mint, Fedora, openSUSE, and other compatible Linux distributions, use the v0.8.0-beta portable Linux archive or build the current version from source.
 
 Download:
 
-`audrune-v0.7.1-beta-linux-x86_64.tar.gz`
+`audrune-v0.8.0-beta-linux-x86_64.tar.gz`
 
 Extract it:
 
 ```bash
 cd ~/Downloads
-tar -xzf audrune-v0.7.1-beta-linux-x86_64.tar.gz
+tar -xzf audrune-v0.8.0-beta-linux-x86_64.tar.gz
 ```
 
 Enter the extracted directory:
 
 ```bash
-cd audrune-v0.7.1-beta-linux-x86_64
+cd audrune-v0.8.0-beta-linux-x86_64
 ```
 
 Launch:
@@ -196,8 +214,8 @@ Additional native Linux packages are planned.
 
 | Package | Intended distributions | Status |
 |---|---|---|
-| Pacman (`.pkg.tar.zst`) | Arch Linux, CachyOS, EndeavourOS, compatible distributions | v0.7.5-beta |
-| Portable (`.tar.gz`) | Compatible Linux x86-64 distributions | v0.7.1-beta |
+| Pacman (`.pkg.tar.zst`) | Arch Linux, CachyOS, EndeavourOS, compatible distributions | v0.8.0-beta |
+| Portable (`.tar.gz`) | Compatible Linux x86-64 distributions | v0.8.0-beta |
 | Debian (`.deb`) | Debian, Ubuntu, Linux Mint | **Coming soon** |
 | RPM (`.rpm`) | Fedora, openSUSE, RHEL-compatible distributions | **Coming soon** |
 
@@ -208,7 +226,7 @@ Native DEB and RPM packages are planned to simplify installation, dependency man
 When a matching checksum file is available, verify your download before extracting it:
 
 ```bash
-sha256sum -c audrune-v0.7.1-beta-linux-x86_64.tar.gz.sha256
+sha256sum -c audrune-v0.8.0-beta-linux-x86_64.tar.gz.sha256
 ```
 
 A successful verification reports `OK`.
@@ -244,7 +262,7 @@ CLI library options: `--add-library DIRECTORY`, `--remove-library DIRECTORY`, `-
 **Album:** AUDRUNE ORIGINALS  
 **Format:** FLAC
 
-Every official v0.7.1-beta distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
+Every official v0.8.0-beta distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
 
 Because even a terminal music player deserves some ridiculously heavy guitar riffs.
 
@@ -338,11 +356,12 @@ Priorities and implementation details may change as the project matures.
 
 - [x] Dedicated Now Playing interface
 - [x] Responsive terminal layouts
-- [ ] Real-time audio spectrum visualization
-- [ ] Embedded album artwork
-- [ ] Automatic retrieval of missing album artwork
-- [ ] Local artwork caching
-- [ ] Branded fallback artwork
+- [x] Real-time audio spectrum visualization
+- [x] MPRIS desktop media integration (controls, metadata, seeking, and artwork URL)
+- [x] Embedded album artwork
+- [x] Automatic retrieval of missing album artwork
+- [x] Local artwork caching
+- [x] Branded fallback artwork
 - [x] Customizable themes
 
 ### Phase 3 — Library Management
@@ -403,6 +422,7 @@ AUDRUNE is written in Rust and uses the following technologies:
 | Audio metadata | Lofty |
 | Audio playback | Rodio |
 | Linux audio backend | ALSA |
+| Desktop media integration | MPRIS / D-Bus |
 
 The project is designed to support future expansion while keeping its core playback functionality straightforward and maintainable.
 
@@ -448,7 +468,7 @@ Additional contribution guidelines will be introduced as the project matures.
 
 ## Project Status
 
-**AUDRUNE v0.7.1-beta — Public Beta**
+**AUDRUNE v0.8.0-beta — Public Beta**
 
 AUDRUNE provides functional local music browsing, playback, queue management, playlists, and shuffle/repeat controls.
 
@@ -466,6 +486,6 @@ The bundled demo recording is a separate creative asset and is not automatically
 
 ---
 
-**AUDRUNE — Your terminal. Your music.**
+**AUDRUNE — Your terminal. Your music. Your rules.**
 
 *Made for Linux. Powered by Rust. Best enjoyed loud.*

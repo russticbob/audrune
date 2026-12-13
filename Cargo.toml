@@ -1,13 +1,21 @@
 [package]
 name = "audrune"
-version = "0.7.5-beta"
+version = "0.8.0-beta"
 edition = "2024"
 license = "GPL-3.0-only"
 
 [dependencies]
 clap = { version = "4.6.7", features = ["derive"] }
 crossterm = "0.29.0"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 lofty = "0.25.4"
+mpris-server = "0.11.0"
 ratatui = "0.30.2"
+ratatui-image = { version = "12.0.0", default-features = false, features = ["crossterm"] }
 rodio = "0.23.0"
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tokio = { version = "1.54.2", features = ["rt", "time", "macros", "sync"] }
+ureq = { version = "3.6.0", features = ["json"] }
+url = "2.5.9"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
