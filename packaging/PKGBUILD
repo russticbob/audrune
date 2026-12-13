@@ -1,6 +1,6 @@
 pkgname=audrune
-pkgver=0.8.0
-_pkgver=0.8.0-beta
+pkgver=0.8.1rc1
+_pkgver=0.8.1-rc1
 pkgrel=1
 pkgdesc="A terminal music player written in Rust"
 arch=('x86_64')

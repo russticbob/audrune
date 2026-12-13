@@ -1,6 +1,6 @@
 [package]
 name = "audrune"
-version = "0.8.0-beta"
+version = "0.8.1-rc1"
 edition = "2024"
 license = "GPL-3.0-only"
 
@@ -13,6 +13,7 @@ mpris-server = "0.11.0"
 ratatui = "0.30.2"
 ratatui-image = { version = "12.0.0", default-features = false, features = ["crossterm"] }
 rodio = "0.23.0"
+rustfft = "6.4.1"
 serde_json = "1.0.157"
 sha2 = "0.11.3"
 tokio = { version = "1.54.2", features = ["rt", "time", "macros", "sync"] }

@@ -1103,10 +1103,8 @@ fn run(
                         1 => theme.border,
                         _ => theme.muted,
                     };
-                    let threshold = (row + 1) * 2;
-                    let glyph = if *level >= threshold { "█" }
-                        else if *level + 1 == threshold { "▄" }
-                        else { " " };
+                    let height = level.saturating_sub(row * 8).min(8);
+                    let glyph = [" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"][height as usize];
                     Span::styled(glyph, Style::default().fg(color))
                 }).collect::<Vec<_>>();
                 info_lines.push(Line::from(spectrum_spans));
@@ -1135,7 +1133,7 @@ fn run(
             }
 
             let details = Paragraph::new(Text::from(info_lines))
-                .wrap(ratatui::widgets::Wrap { trim: true })
+                .wrap(ratatui::widgets::Wrap { trim: false })
                 .style(Style::default().fg(theme.text))
                 .block(
                     Block::default()
@@ -1407,7 +1405,7 @@ Y: import | N: skip session | I: ignore forever",
         })?;
 
         // Redraw every 100 milliseconds.
-        if !event::poll(Duration::from_millis(100))? {
+        if !event::poll(Duration::from_millis(33))? {
             continue;
         }
 

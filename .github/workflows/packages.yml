@@ -1,0 +1,48 @@
+name: Linux packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/smooth-spectrum]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ubuntu:24.04
+            format: deb
+          - image: fedora:43
+            format: rpm
+          - image: archlinux:latest
+            format: arch
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          case '${{ matrix.format }}' in
+            deb) apt-get update && apt-get install -y build-essential git curl ca-certificates pkg-config libasound2-dev cmake clang dpkg-dev ;;
+            rpm) dnf install -y gcc gcc-c++ git curl ca-certificates pkgconf-pkg-config alsa-lib-devel cmake clang rpm-build ;;
+            arch) pacman -Syu --noconfirm --needed base-devel git curl alsa-lib cmake clang ;;
+          esac
+      - uses: actions/checkout@v4
+      - name: Build and test
+        shell: bash
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          source "$HOME/.cargo/env"
+          cargo test --locked
+          cargo build --release --locked
+          target/release/audrune --version
+      - name: Package
+        shell: bash
+        run: |
+          bash packaging/build-ci.sh '${{ matrix.format }}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audrune-${{ matrix.format }}
+          path: dist-ci/*
+          if-no-files-found: error
