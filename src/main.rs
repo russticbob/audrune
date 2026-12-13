@@ -44,6 +44,7 @@ use ratatui::{
     backend::CrosstermBackend,
     layout::{Constraint, Direction, Layout},
     style::{Modifier, Style},
+    text::{Line, Span, Text},
     widgets::{Block, Borders, Clear, Gauge, List, ListItem, ListState, Paragraph},
 };
 
@@ -1074,6 +1075,7 @@ fn run(
             let album_count: usize = music.values().map(|albums| albums.len()).sum();
 
             let playing = app.now_playing.as_deref().unwrap_or("Nothing playing");
+            let visualizer_levels = audio.visualizer_bars(48);
 
             let player_sections = Layout::default()
                 .direction(Direction::Vertical)
@@ -1082,8 +1084,8 @@ fn run(
 
             // Prioritize the title when vertical space is limited. Wrapped titles
             // need room; statistics are secondary and can disappear on short screens.
-            let mut info = format!(
-                "Repeat: {}  |  Shuffle: {}\nStatus: {}\nArt discovery: {} [Shift+O]\n\nNOW PLAYING\n{}",
+            let info = format!(
+                "Repeat: {}  |  Shuffle: {}\nStatus: {}\nArt discovery: {} [Shift+O]\n\nNOW PLAYING\n{}\n\nSPECTRUM",
                 app.repeat_mode.label(),
                 app.shuffle_mode.label(),
                 playback_status,
@@ -1091,40 +1093,48 @@ fn run(
                 playing,
             );
 
-            info.push_str(&format!("\n\nQUEUE: {} track(s)", app.queue.len()));
+            let mut info_lines: Vec<Line> = info.lines().map(Line::from).collect();
+            // Four-row vertical bars make the visualizer read like a real spectrum,
+            // while retaining the active theme's accent palette.
+            for row in (0..4).rev() {
+                let spectrum_spans = visualizer_levels.iter().enumerate().map(|(i, level)| {
+                    let color = match i % 3 {
+                        0 => theme.accent,
+                        1 => theme.border,
+                        _ => theme.muted,
+                    };
+                    let threshold = (row + 1) * 2;
+                    let glyph = if *level >= threshold { "█" }
+                        else if *level + 1 == threshold { "▄" }
+                        else { " " };
+                    Span::styled(glyph, Style::default().fg(color))
+                }).collect::<Vec<_>>();
+                info_lines.push(Line::from(spectrum_spans));
+            }
+            info_lines.push(Line::from(""));
+            info_lines.push(Line::from(format!("QUEUE: {} track(s)", app.queue.len())));
             for (index, queued) in app.queue.iter().take(3).enumerate() {
                 if let Some(song) = queued_song(&music, queued) {
-                    info.push_str(&format!(
-                        "\n{}. {} — {}",
-                        index + 1,
-                        song.artist,
-                        song.title
-                    ));
+                    info_lines.push(Line::from(format!("{}. {} — {}", index + 1, song.artist, song.title)));
                 }
             }
             if let Some(name) = &app.active_playlist {
-                info.push_str(&format!("\nACTIVE PLAYLIST: {name}"));
+                info_lines.push(Line::from(format!("ACTIVE PLAYLIST: {name}")));
             }
             if !app.playlist_up_next.is_empty() {
-                info.push_str(&format!(
-                    "\nPLAYLIST UP NEXT: {}",
-                    app.playlist_up_next.len()
-                ));
+                info_lines.push(Line::from(format!("PLAYLIST UP NEXT: {}", app.playlist_up_next.len())));
             }
             if app.queue.len() > 3 {
-                info.push_str(&format!("\n... and {} more", app.queue.len() - 3));
+                info_lines.push(Line::from(format!("... and {} more", app.queue.len() - 3)));
             }
-
             if player_sections[0].height >= 22 {
-                info.push_str(&format!(
-                    "\n\nArtists: {}\nAlbums: {}\nTracks: {}",
-                    music.len(),
-                    album_count,
-                    songs.len(),
-                ));
+                info_lines.push(Line::from(""));
+                info_lines.push(Line::from(format!("Artists: {}", music.len())));
+                info_lines.push(Line::from(format!("Albums: {}", album_count)));
+                info_lines.push(Line::from(format!("Tracks: {}", songs.len())));
             }
 
-            let details = Paragraph::new(info)
+            let details = Paragraph::new(Text::from(info_lines))
                 .wrap(ratatui::widgets::Wrap { trim: true })
                 .style(Style::default().fg(theme.text))
                 .block(

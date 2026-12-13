@@ -4,6 +4,22 @@ All notable changes to AUDRUNE will be documented in this file.
 
 AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta.
 
+## [0.8.0-beta] - 2026-12-12
+
+### Added
+- Live, theme-aware audio spectrum visualization driven by playback samples.
+- MPRIS desktop media integration with play/pause, stop, next/previous, seeking, playback state, track metadata, and local album artwork URLs.
+- Local artwork materialization for desktop media clients, including cached and fallback artwork.
+- Opt-in Art Discovery using MusicBrainz and Cover Art Archive, with persistent preference and local caching.
+
+### Changed
+- Expanded and refined the Now Playing interface while preserving the existing theme system.
+- Updated the project roadmap and installation documentation to reflect implemented functionality.
+
+### Notes
+- MPRIS integration is Linux desktop functionality and requires a session D-Bus.
+- Audio spectrum display is terminal-rendered; visual fidelity depends on terminal font and Unicode support.
+
 ## [0.7.5-beta] - 2026-12-02
 
 - Mounted-drive shortcuts and responsive library manager controls.

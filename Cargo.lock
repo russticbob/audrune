@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "audrune"
-version = "0.7.5-beta"
+version = "0.8.0-beta"
 dependencies = [
  "clap",
  "crossterm",
