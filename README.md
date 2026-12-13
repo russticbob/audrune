@@ -106,9 +106,25 @@ audrune
 
 Pacman handles the package's declared runtime dependencies.
 
-### Other Linux Distributions
+### Ubuntu 24.04 (DEB)
 
-For Ubuntu, Debian, Linux Mint, Fedora, openSUSE, and other compatible Linux distributions, use the v0.8.1-rc1 portable Linux archive or build the current version from source.
+Download the DEB from the release page and install it:
+
+```bash
+sudo apt install ./audrune_0.8.1.rc1_amd64.deb
+```
+
+### Fedora 43 (RPM)
+
+```bash
+sudo dnf install ./audrune-0.8.1-0.1.rc1.x86_64.rpm
+```
+
+Both packages were built and installation-tested in CI. Desktop playback on these distributions remains to be tested.
+
+### Portable Linux Archive
+
+For other compatible Linux distributions, use the portable archive or build from source. The portable binary was built on Ubuntu 24.04; older system libraries may be incompatible.
 
 Download:
 
@@ -143,7 +159,7 @@ To make the portable version available from any directory, run the following com
 
 ```bash
 sudo mkdir -p /opt/audrune
-sudo cp -a ./audrune ./assets ./LICENSE ./README.md /opt/audrune/
+sudo cp -a ./audrune ./assets ./LICENSE ./README.md ./CHANGELOG.md /opt/audrune/
 sudo ln -s /opt/audrune/audrune /usr/local/bin/audrune
 ```
 
@@ -165,25 +181,25 @@ AUDRUNE can also be compiled directly from its source code.
 - A recent Rust toolchain and Cargo
 - ALSA development libraries
 - A working audio output device
-- A terminal emulator with Unicode support; true-color support recommended
+- A terminal with Unicode support; true-color support recommended
 
 #### Arch Linux / CachyOS
 
 ```bash
-sudo pacman -S --needed base-devel rust cargo alsa-lib pkgconf
+sudo pacman -S --needed base-devel rust cargo alsa-lib pkgconf cmake clang
 ```
 
 #### Ubuntu / Debian / Linux Mint
 
 ```bash
 sudo apt update
-sudo apt install build-essential cargo rustc libasound2-dev pkg-config
+sudo apt install build-essential cargo rustc libasound2-dev pkg-config cmake clang
 ```
 
 #### Fedora
 
 ```bash
-sudo dnf install gcc rust cargo alsa-lib-devel pkgconf-pkg-config
+sudo dnf install gcc gcc-c++ rust cargo alsa-lib-devel pkgconf-pkg-config cmake clang
 ```
 
 **Note:** Some distribution-provided Rust versions may be too old for AUDRUNE's dependencies. If necessary, install a newer toolchain using [rustup](https://rustup.rs/).
@@ -208,18 +224,16 @@ Alternatively:
 cargo run --release --locked
 ```
 
-### Upcoming Distribution Packages
+### Distribution Packages
 
-Additional native Linux packages are planned.
-
-| Package | Intended distributions | Status |
+| Package | CI-tested distribution | Status |
 |---|---|---|
-| Pacman (`.pkg.tar.zst`) | Arch Linux, CachyOS, EndeavourOS, compatible distributions | v0.8.1-rc1 |
-| Portable (`.tar.gz`) | Compatible Linux x86-64 distributions | v0.8.1-rc1 |
-| Debian (`.deb`) | Debian, Ubuntu, Linux Mint | **Coming soon** |
-| RPM (`.rpm`) | Fedora, openSUSE, RHEL-compatible distributions | **Coming soon** |
+| Pacman (`.pkg.tar.zst`) | Arch Linux | Published |
+| DEB (`.deb`) | Ubuntu 24.04 | Published |
+| RPM (`.rpm`) | Fedora 43 | Published |
+| Portable (`.tar.gz`) | Ubuntu 24.04 build baseline | Published |
 
-Native DEB and RPM packages are planned to simplify installation, dependency management, upgrades, and removal.
+All packages target x86-64. Native package builds, installation and removal passed in CI. Other distribution versions, including Debian, Mint and openSUSE, remain unverified. Native package documentation is installed under `/usr/share/doc/audrune`; the demo notice is under `/usr/share/audrune/demo`.
 
 ### Verify Your Download
 
@@ -248,7 +262,7 @@ Press **Shift+L** to manage locations. Use A to add a folder, arrows and Enter t
 
 AUDRUNE checks ~/Downloads at startup and every five seconds for supported audio files and ZIP archives containing supported audio extensions. Files must have been unmodified for at least 30 seconds. Press Y to import, N to skip for this session, or I to ignore that full path permanently. Imports run in the background, organize tracks by artist and album metadata, and refresh the library after new tracks are added. Identical decoded audio in the destination album is skipped; distinct recordings are preserved. ZIPs with unsafe paths are rejected. A separate confirmation offers permanent deletion of fully processed audio-only downloads, including all-duplicate imports; N, Enter or Esc keeps the original. Archives with other entries are retained.
 
-Current beta limitations: duplicate detection is exact decoded-sample comparison within the destination album, not library-wide or perceptual. Existing libraries are not automatically reorganized. Library rescans are synchronous. Retained downloads may prompt again after restart, and the download age check is heuristic.
+Current release-candidate limitations: duplicate detection is exact decoded-sample comparison within the destination album, not library-wide or perceptual. Existing libraries are not automatically reorganized. Library rescans are synchronous. Retained downloads may prompt again after restart, and the download age check is heuristic.
 
 Press B to browse themes, use arrows to preview, Enter to save, and Esc to cancel. Themes: Tokyo Night, Tokyo Afterglow, Crimson Noir, Nebula, Catppuccin Mocha, Nord, Gruvbox, Dracula, Glacier, Amber CRT, Green Phosphor, Whimsigoth and Frutiger Aero.
 
@@ -332,7 +346,7 @@ Destructive playlist operations require confirmation.
 | `Enter` | Confirm a new playlist name |
 | `Backspace` | Delete a character while entering a playlist name |
 
-Keyboard shortcuts are lowercase and may evolve during beta development.
+Keyboard shortcuts are lowercase and may evolve during prerelease development.
 
 ## Development Roadmap
 
@@ -422,7 +436,7 @@ The project is designed to support future expansion while keeping its core playb
 
 Locally owned music offers independence from subscription services, licensing changes, and disappearing catalogs.
 
-AUDRUNE prioritizes your personal music collection while exploring ways to integrate additional music sources in the future.
+AUDRUNE prioritizes your personal music collection with optional external retailer links planned for a future release.
 
 ### Terminal Native
 
@@ -436,7 +450,7 @@ AUDRUNE aims to remain lightweight, fast, and efficient, even as its library and
 
 ### Customization
 
-The interface uses a Tokyo Night-inspired visual style, with future plans for customizable themes, layouts, and keyboard shortcuts.
+The interface offers thirteen selectable themes, with further layout and keyboard customization planned.
 
 ### Open Source
 
@@ -462,7 +476,7 @@ Additional contribution guidelines will be introduced as the project matures.
 
 AUDRUNE provides functional local music browsing, playback, queue management, playlists, and shuffle/repeat controls.
 
-The project is not yet feature-complete or production-ready. Users may encounter bugs, incomplete features, or changes between beta releases.
+The project is not yet feature-complete or production-ready. Users may encounter bugs, incomplete features, or changes between prereleases.
 
 The immediate focus is reliable playback, a polished terminal interface, and broader Linux distribution support.
 

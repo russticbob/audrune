@@ -6,6 +6,9 @@ AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions
 
 ## [0.8.1-rc1] - 2026-12-12
 
+### Added
+- Automated x86-64 Arch, Ubuntu DEB, Fedora RPM and portable release packages with SHA-256 checksums.
+
 ### Fixed
 - Replace saturated amplitude bars with a 48-band logarithmic FFT spectrum and decibel scaling.
 - Smooth spectrum motion with time-based attack and decay, a 33 ms polling interval, and 32 vertical height increments.
