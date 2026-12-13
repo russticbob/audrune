@@ -394,9 +394,9 @@ Integrated music stores and streaming services are outside the project scope.
 - [x] Rust release builds
 - [x] Portable Linux x86-64 distribution
 - [x] Arch Linux package
-- [ ] Debian / Ubuntu DEB package
-- [ ] Fedora / openSUSE RPM package
-- [ ] Automated release builds
+- [x] Debian / Ubuntu DEB package
+- [x] RPM package (Fedora build and installation verified; openSUSE testing pending)
+- [x] Automated Linux package builds (Arch, DEB, RPM, portable)
 - [ ] Additional architecture support
 - [ ] Expanded distribution compatibility testing
 
