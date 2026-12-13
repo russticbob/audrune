@@ -2,7 +2,20 @@
 
 All notable changes to AUDRUNE will be documented in this file.
 
-AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta.
+AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta or release candidates.
+
+## [0.8.1-rc1] - 2026-12-12
+
+### Fixed
+- Replace saturated amplitude bars with a 48-band logarithmic FFT spectrum and decibel scaling.
+- Smooth spectrum motion with time-based attack and decay, a 33 ms polling interval, and 32 vertical height increments.
+- Preserve spectrum column alignment by disabling whitespace trimming in the player paragraph.
+- Delegate seeking through the audio sample wrapper and clear buffered samples after seeking.
+- Decay spectrum levels while playback is paused or finished.
+
+### Notes
+- All thirteen theme palettes remain unchanged.
+- Release candidate: real-world seeking and pause/resume regression checks remain pending.
 
 ## [0.8.0-beta] - 2026-12-12
 

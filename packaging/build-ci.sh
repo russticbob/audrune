@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+format=$1
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+base=${version%%-*}
+pre=${version#*-}
+mkdir -p dist-ci
+out=$(realpath dist-ci)
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+install -Dm755 target/release/audrune "$root/usr/bin/audrune"
+for f in assets/demo/*; do install -Dm644 "$f" "$root/usr/share/audrune/demo/$(basename "$f")"; done
+for f in README.md CHANGELOG.md LICENSE; do install -Dm644 "$f" "$root/usr/share/doc/audrune/$f"; done
+case "$format" in
+ deb)
+  mkdir -p "$root/DEBIAN"
+  printf 'Package: audrune\nVersion: %s~%s\nArchitecture: amd64\nMaintainer: Audrune contributors\nDepends: libasound2t64 | libasound2, libc6 (>= 2.39), libgcc-s1\nDescription: Terminal music player written in Rust\n' "$base" "$pre" > "$root/DEBIAN/control"
+  dpkg-deb --root-owner-group --build "$root" "$out/audrune_${base}~${pre}_amd64.deb"
+  dpkg -i "$out/"*.deb
+  audrune --version
+  dpkg -r audrune
+  portable="audrune-v${version}-linux-x86_64"
+  mkdir -p "$root/$portable/assets/demo"
+  cp target/release/audrune README.md CHANGELOG.md LICENSE "$root/$portable/"
+  cp assets/demo/* "$root/$portable/assets/demo/"
+  tar -C "$root" -czf "$out/$portable.tar.gz" "$portable"
+  ;;
+ rpm)
+  mkdir -p "$root/rpmbuild"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+  cat > "$root/rpmbuild/SPECS/audrune.spec" <<SPEC
+Name: audrune
+Version: $base
+Release: 0.1.$pre
+Summary: Terminal music player written in Rust
+License: GPL-3.0-only
+URL: https://github.com/russticbob/audrune
+%description
+Local-first terminal music player.
+%install
+mkdir -p %{buildroot}
+cp -a $root/usr %{buildroot}/
+%files
+/usr/bin/audrune
+/usr/share/audrune
+/usr/share/doc/audrune
+SPEC
+  rpmbuild -bb --define "_topdir $root/rpmbuild" "$root/rpmbuild/SPECS/audrune.spec"
+  cp "$root"/rpmbuild/RPMS/x86_64/*.rpm "$out/"
+  rpm -i "$out/"*.rpm
+  audrune --version
+  rpm -e audrune
+  ;;
+ arch)
+  install -Dm644 LICENSE "$root/usr/share/licenses/audrune/LICENSE"
+  printf 'pkgname = audrune\npkgver = %s%s-1\npkgdesc = Terminal music player written in Rust\nurl = https://github.com/russticbob/audrune\nbuilddate = %s\npackager = Audrune contributors\nsize = %s\narch = x86_64\nlicense = GPL-3.0-only\ndepend = alsa-lib\ndepend = glibc\ndepend = gcc-libs\n' "$base" "$pre" "$(date +%s)" "$(du -sb "$root/usr" | cut -f1)" > "$root/.PKGINFO"
+  bsdtar --uid 0 --gid 0 -C "$root" -cf - .PKGINFO usr | zstd -T0 -o "$out/audrune-${base}${pre}-1-x86_64.pkg.tar.zst"
+  pacman -U --noconfirm "$out/"*.pkg.tar.zst
+  audrune --version
+  pacman -R --noconfirm audrune
+  ;;
+ *) exit 1;;
+esac
+cd "$out"
+for f in *; do sha256sum "$f" > "$f.sha256"; done

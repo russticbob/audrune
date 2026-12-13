@@ -1,22 +1,90 @@
 use std::{
+    cell::RefCell,
     collections::VecDeque,
     fs::File,
     io::BufReader,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU32, Ordering},
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use rodio::{
     ChannelCount, Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, SampleRate, Source,
 };
 
-const VISUALIZER_SAMPLES: usize = 4096;
+use rustfft::{Fft, FftPlanner, num_complex::Complex};
+const VISUALIZER_SAMPLES: usize = 8192;
+
+struct Spectrum {
+    fft: Arc<dyn Fft<f32>>,
+    buffer: Vec<Complex<f32>>,
+    scratch: Vec<Complex<f32>>,
+    window: Vec<f32>,
+    levels: Vec<f32>,
+    last: Instant,
+}
+impl Spectrum {
+    fn new() -> Self {
+        let fft = FftPlanner::new().plan_fft_forward(VISUALIZER_SAMPLES);
+        Self {
+            scratch: vec![Complex::default(); fft.get_inplace_scratch_len()],
+            fft,
+            buffer: vec![Complex::default(); VISUALIZER_SAMPLES],
+            window: (0..VISUALIZER_SAMPLES)
+                .map(|i| {
+                    0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / VISUALIZER_SAMPLES as f32).cos()
+                })
+                .collect(),
+            levels: Vec::new(),
+            last: Instant::now(),
+        }
+    }
+    fn update(&mut self, samples: &[f32], rate: u32, count: usize) -> Vec<u8> {
+        let dt = self.last.elapsed().as_secs_f32().min(0.25);
+        self.last = Instant::now();
+        self.levels.resize(count, 0.0);
+        self.buffer.fill(Complex::default());
+        let offset = VISUALIZER_SAMPLES - samples.len();
+        for (i, sample) in samples.iter().enumerate() {
+            self.buffer[offset + i].re = sample * self.window[offset + i];
+        }
+        if !samples.is_empty() {
+            self.fft
+                .process_with_scratch(&mut self.buffer, &mut self.scratch);
+        }
+        let upper = 20000.0_f32.min(rate as f32 * 0.5);
+        for i in 0..count {
+            let edge = |j: usize| 30.0 * (upper / 30.0).powf(j as f32 / count as f32);
+            let bin =
+                |hz: f32| (hz * VISUALIZER_SAMPLES as f32 / rate.max(1) as f32).round() as usize;
+            let lo = bin(edge(i)).clamp(1, VISUALIZER_SAMPLES / 2 - 1);
+            let hi = bin(edge(i + 1)).clamp(lo + 1, VISUALIZER_SAMPLES / 2);
+            let peak = if samples.is_empty() {
+                0.0
+            } else {
+                self.buffer[lo..hi]
+                    .iter()
+                    .map(|v| v.norm())
+                    .fold(0.0_f32, f32::max)
+                    * 4.0
+                    / VISUALIZER_SAMPLES as f32
+            };
+            let db = 20.0 * peak.max(1e-9).log10();
+            let target = ((db + 65.0) / 65.0).clamp(0.0, 1.0) * 32.0;
+            let tau = if target > self.levels[i] { 0.045 } else { 0.20 };
+            self.levels[i] += (target - self.levels[i]) * (1.0 - (-dt / tau).exp());
+        }
+        self.levels.iter().map(|v| v.round() as u8).collect()
+    }
+}
 
 struct SampleTap<S> {
     source: S,
     samples: Arc<Mutex<VecDeque<f32>>>,
     pending: Vec<f32>,
+    frame_sum: f32,
+    frame_count: u16,
 }
 impl<S> SampleTap<S> {
     fn flush(&mut self) {
@@ -39,7 +107,13 @@ impl<S: Source> Iterator for SampleTap<S> {
             self.flush();
             return None;
         };
-        self.pending.push(sample);
+        self.frame_sum += sample;
+        self.frame_count += 1;
+        if self.frame_count >= self.source.channels().get() {
+            self.pending.push(self.frame_sum / self.frame_count as f32);
+            self.frame_sum = 0.0;
+            self.frame_count = 0;
+        }
         if self.pending.len() >= 256 {
             self.flush();
         }
@@ -62,6 +136,14 @@ impl<S: Source> Source for SampleTap<S> {
     fn total_duration(&self) -> Option<Duration> {
         self.source.total_duration()
     }
+    fn try_seek(&mut self, pos: Duration) -> Result<(), rodio::source::SeekError> {
+        self.source.try_seek(pos)?;
+        self.pending.clear();
+        self.frame_sum = 0.0;
+        self.frame_count = 0;
+        self.samples.lock().unwrap().clear();
+        Ok(())
+    }
 }
 
 pub struct AudioPlayer {
@@ -69,6 +151,8 @@ pub struct AudioPlayer {
     player: Player,
     duration: Option<Duration>,
     current_path: Option<PathBuf>,
+    sample_rate: AtomicU32,
+    spectrum: RefCell<Spectrum>,
     samples: Arc<Mutex<VecDeque<f32>>>,
 }
 
@@ -82,6 +166,8 @@ impl AudioPlayer {
             player,
             duration: None,
             current_path: None,
+            sample_rate: AtomicU32::new(44100),
+            spectrum: RefCell::new(Spectrum::new()),
             samples: Arc::new(Mutex::new(VecDeque::with_capacity(VISUALIZER_SAMPLES))),
         })
     }
@@ -93,10 +179,14 @@ impl AudioPlayer {
 
         self.player.stop();
         self.samples.lock().unwrap().clear();
+        self.sample_rate
+            .store(source.sample_rate().get(), Ordering::Relaxed);
         self.player.append(SampleTap {
             source,
             samples: self.samples.clone(),
             pending: Vec::with_capacity(256),
+            frame_sum: 0.0,
+            frame_count: 0,
         });
         self.player.play();
 
@@ -135,10 +225,14 @@ impl AudioPlayer {
 
         self.player.stop();
         self.samples.lock().unwrap().clear();
+        self.sample_rate
+            .store(source.sample_rate().get(), Ordering::Relaxed);
         self.player.append(SampleTap {
             source,
             samples: self.samples.clone(),
             pending: Vec::with_capacity(256),
+            frame_sum: 0.0,
+            frame_count: 0,
         });
 
         // Seek the newly loaded decoder.
@@ -182,29 +276,14 @@ impl AudioPlayer {
     }
 
     pub fn visualizer_bars(&self, count: usize) -> Vec<u8> {
-        let samples = self.samples.lock().unwrap();
-        if count == 0 || samples.is_empty() {
-            return vec![0; count];
-        }
-        let chunk = (samples.len() / count).max(1);
-        (0..count)
-            .map(|i| {
-                let start = i * chunk;
-                if start >= samples.len() {
-                    return 0;
-                }
-                let end = (start + chunk).min(samples.len());
-                let rms = (samples
-                    .iter()
-                    .skip(start)
-                    .take(end - start)
-                    .map(|v| v * v)
-                    .sum::<f32>()
-                    / (end - start) as f32)
-                    .sqrt();
-                (rms * 48.0).clamp(0.0, 7.0) as u8
-            })
-            .collect()
+        let samples: Vec<f32> = if self.is_paused() || self.is_finished() {
+            Vec::new()
+        } else {
+            self.samples.lock().unwrap().iter().copied().collect()
+        };
+        self.spectrum
+            .borrow_mut()
+            .update(&samples, self.sample_rate.load(Ordering::Relaxed), count)
     }
 
     pub fn is_paused(&self) -> bool {
@@ -213,5 +292,26 @@ impl AudioPlayer {
 
     pub fn is_finished(&self) -> bool {
         self.player.empty()
+    }
+}
+
+#[cfg(test)]
+mod spectrum_tests {
+    use super::*;
+    #[test]
+    fn tone_is_localized_and_not_saturated() {
+        let mut spectrum = Spectrum::new();
+        let samples: Vec<f32> = (0..VISUALIZER_SAMPLES)
+            .map(|i| 0.5 * (std::f32::consts::TAU * 1000.0 * i as f32 / 48000.0).sin())
+            .collect();
+        spectrum.last = Instant::now() - Duration::from_millis(250);
+        let bars = spectrum.update(&samples, 48000, 48);
+        let peak = bars.iter().enumerate().max_by_key(|(_, v)| *v).unwrap().0;
+        assert!((24..29).contains(&peak), "peak band {peak}");
+        assert!(bars[peak] > 20 && bars[peak] < 32);
+        assert!(bars.iter().filter(|&&v| v > 10).count() < 8);
+        spectrum.last = Instant::now() - Duration::from_millis(250);
+        let decay = spectrum.update(&[], 48000, 48);
+        assert!(decay[peak] < bars[peak]);
     }
 }

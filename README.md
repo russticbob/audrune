@@ -12,7 +12,7 @@ AUDRUNE brings local music libraries, playlist management, playback queues, and 
 
 Built for Linux users who want control over their music without leaving the terminal.
 
-**Latest version: v0.8.0-beta** · **License: GPLv3** · **Platform: Linux**
+**Latest version: v0.8.1-rc1** · **License: GPLv3** · **Platform: Linux**
 
 [Download AUDRUNE](https://github.com/russticbob/audrune/releases) · [Report a Bug](https://github.com/russticbob/audrune/issues) · [Source Code](https://github.com/russticbob/audrune)
 
@@ -24,9 +24,9 @@ AUDRUNE is a free and open-source terminal music player designed around three pr
 
 Streaming services offer convenience, but locally owned music provides independence, permanence, and control.
 
-AUDRUNE starts with a great local listening experience and aims to eventually unify personal music collections, digital music purchases, and supported streaming services.
+AUDRUNE focuses on locally owned music, with no integrated storefronts, streaming service dependencies, or mandatory subscriptions.
 
-The application is currently in public beta, with functional local music playback, library navigation, playlist support, and queue management.
+The application is currently in release-candidate testing, with functional local music playback, library navigation, playlist support, and queue management.
 
 ## Features
 
@@ -79,7 +79,7 @@ Screenshots of the current library browser and Now Playing interface will be add
 
 ## Installation
 
-**Current release: v0.8.0-beta**
+**Current release: v0.8.1-rc1**
 
 AUDRUNE currently targets **Linux x86-64**.
 
@@ -89,13 +89,13 @@ Download release packages from the [AUDRUNE GitHub Releases](https://github.com/
 
 For Arch Linux, CachyOS, EndeavourOS, and other compatible distributions, download:
 
-`audrune-0.8.0-1-x86_64.pkg.tar.zst`
+`audrune-0.8.1rc1-1-x86_64.pkg.tar.zst`
 
 Open a terminal in your download directory:
 
 ```bash
 cd ~/Downloads
-sudo pacman -U ./audrune-0.8.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./audrune-0.8.1rc1-1-x86_64.pkg.tar.zst
 ```
 
 Launch AUDRUNE:
@@ -108,23 +108,23 @@ Pacman handles the package's declared runtime dependencies.
 
 ### Other Linux Distributions
 
-For Ubuntu, Debian, Linux Mint, Fedora, openSUSE, and other compatible Linux distributions, use the v0.8.0-beta portable Linux archive or build the current version from source.
+For Ubuntu, Debian, Linux Mint, Fedora, openSUSE, and other compatible Linux distributions, use the v0.8.1-rc1 portable Linux archive or build the current version from source.
 
 Download:
 
-`audrune-v0.8.0-beta-linux-x86_64.tar.gz`
+`audrune-v0.8.1-rc1-linux-x86_64.tar.gz`
 
 Extract it:
 
 ```bash
 cd ~/Downloads
-tar -xzf audrune-v0.8.0-beta-linux-x86_64.tar.gz
+tar -xzf audrune-v0.8.1-rc1-linux-x86_64.tar.gz
 ```
 
 Enter the extracted directory:
 
 ```bash
-cd audrune-v0.8.0-beta-linux-x86_64
+cd audrune-v0.8.1-rc1-linux-x86_64
 ```
 
 Launch:
@@ -214,8 +214,8 @@ Additional native Linux packages are planned.
 
 | Package | Intended distributions | Status |
 |---|---|---|
-| Pacman (`.pkg.tar.zst`) | Arch Linux, CachyOS, EndeavourOS, compatible distributions | v0.8.0-beta |
-| Portable (`.tar.gz`) | Compatible Linux x86-64 distributions | v0.8.0-beta |
+| Pacman (`.pkg.tar.zst`) | Arch Linux, CachyOS, EndeavourOS, compatible distributions | v0.8.1-rc1 |
+| Portable (`.tar.gz`) | Compatible Linux x86-64 distributions | v0.8.1-rc1 |
 | Debian (`.deb`) | Debian, Ubuntu, Linux Mint | **Coming soon** |
 | RPM (`.rpm`) | Fedora, openSUSE, RHEL-compatible distributions | **Coming soon** |
 
@@ -226,7 +226,7 @@ Native DEB and RPM packages are planned to simplify installation, dependency man
 When a matching checksum file is available, verify your download before extracting it:
 
 ```bash
-sha256sum -c audrune-v0.8.0-beta-linux-x86_64.tar.gz.sha256
+sha256sum -c audrune-v0.8.1-rc1-linux-x86_64.tar.gz.sha256
 ```
 
 A successful verification reports `OK`.
@@ -262,7 +262,7 @@ CLI library options: `--add-library DIRECTORY`, `--remove-library DIRECTORY`, `-
 **Album:** AUDRUNE ORIGINALS  
 **Format:** FLAC
 
-Every official v0.8.0-beta distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
+Every official v0.8.1-rc1 distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
 
 Because even a terminal music player deserves some ridiculously heavy guitar riffs.
 
@@ -378,35 +378,25 @@ Priorities and implementation details may change as the project matures.
 - [ ] Improved metadata handling
 - [ ] Library refresh and change detection
 
-### Phase 4 — Digital Music Stores
+### Phase 4 — Stabilization and Future Enhancements
 
-- [ ] Integration with supported digital music retailers
-- [ ] Album discovery and retailer matching
-- [ ] Browser-based purchase workflows
-- [ ] Authorized downloads of purchased music
 - [x] Automatic organization of downloaded albums
-- [ ] Integration of purchases into the local library
+- [ ] Playback reliability, bug fixes, and performance improvements
+- [ ] Equalizer and audio controls
+- [ ] Optional external links to music retailers (no integrated purchasing or downloads)
+- [ ] Native Android application
+- [ ] Termux compatibility
 
-Bandcamp and other digital retailers offering downloadable music are being considered for future integration.
+Integrated music stores and streaming services are outside the project scope.
 
-### Phase 5 — Streaming Services
-
-- [ ] Modular streaming provider architecture
-- [ ] Investigation of YouTube Music integration
-- [ ] Investigation of Deezer integration
-- [ ] Unified browsing of local and supported streaming libraries
-- [ ] Clear distinction between locally stored and streaming-only music
-
-Streaming functionality will depend on available provider interfaces, licensing requirements, and applicable terms of service.
-
-### Phase 6 — Distribution and Packaging
+### Phase 5 — Distribution and Packaging
 
 - [x] Rust release builds
 - [x] Portable Linux x86-64 distribution
 - [x] Arch Linux package
-- [ ] Debian / Ubuntu DEB package
-- [ ] Fedora / openSUSE RPM package
-- [ ] Automated release builds
+- [x] Debian / Ubuntu DEB package
+- [x] RPM package (Fedora build and installation verified; openSUSE testing pending)
+- [x] Automated Linux package builds (Arch, DEB, RPM, portable)
 - [ ] Additional architecture support
 - [ ] Expanded distribution compatibility testing
 
@@ -468,7 +458,7 @@ Additional contribution guidelines will be introduced as the project matures.
 
 ## Project Status
 
-**AUDRUNE v0.8.0-beta — Public Beta**
+**AUDRUNE v0.8.1-rc1 — Release Candidate**
 
 AUDRUNE provides functional local music browsing, playback, queue management, playlists, and shuffle/repeat controls.
 
@@ -489,3 +479,5 @@ The bundled demo recording is a separate creative asset and is not automatically
 **AUDRUNE — Your terminal. Your music. Your rules.**
 
 *Made for Linux. Powered by Rust. Best enjoyed loud.*
+
+<sub>Built on Arch BTW</sub>
