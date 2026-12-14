@@ -12,7 +12,7 @@ AUDRUNE brings local music libraries, playlist management, playback queues, and 
 
 Built for Linux users who want control over their music without leaving the terminal.
 
-**Latest version: v0.8.1-rc1** · **License: GPLv3** · **Platform: Linux**
+**Latest version: v0.8.2-rc2** · **License: GPLv3** · **Platform: Linux**
 
 [Download AUDRUNE](https://github.com/russticbob/audrune/releases) · [Report a Bug](https://github.com/russticbob/audrune/issues) · [Source Code](https://github.com/russticbob/audrune)
 
@@ -39,7 +39,7 @@ The application is currently in release-candidate testing, with functional local
 - **Playlists:** Create and manage `.m3u8` playlists.
 - **Now Playing:** View the current track, duration, playback progress, and a live audio spectrum visualizer.
 - **Linux desktop integration:** MPRIS support exposes playback controls, track metadata, position, and locally available album artwork to desktop media controls.
-- **13 selectable themes:** Live previews and persistent preferences.
+- **14 selectable themes:** Live previews and persistent preferences.
 - **Multiple library locations:** Add or remove directories, including external drives.
 - **Downloads importer:** Confirm imports of audio files and music ZIP archives.
 - **Keyboard-first controls:** Navigate and control playback without a mouse.
@@ -53,6 +53,8 @@ The application is currently in release-candidate testing, with functional local
 Audrune checks embedded artwork, nearby cover files and its local cache before using its branded fallback. Art discovery is **off by default**. Press **Shift+O** to opt in or out; the choice persists. Artist and album names are sent to MusicBrainz, and matching covers are requested from Cover Art Archive in a background worker. No audio files or local paths are uploaded. These services receive ordinary connection metadata such as your IP address. Disabling retrieval cannot undo a request already in flight.
 
 Downloaded covers are cached in `$XDG_CACHE_HOME/audrune/artwork` (normally `~/.cache/audrune/artwork`). Disable art discovery and press **Shift+K** to clear downloaded covers. Original music files are never modified.
+
+RC2 adds the signature crimson Audrune theme, album-wide artwork retention, punctuation-tolerant release matching with exact matches preferred, and persistent MusicBrainz release-ID caching. Temporary provider failures use exponential retry delays from 60 seconds to 16 minutes; a successful response resets the failure counter. Unmatched albums are retried after an hour. Alternate release artwork may be selected. Optional diagnostics: `AUDRUNE_ART_DEBUG=1 audrune` (stderr).
 
 Kitty is recommended for native image rendering. Compatible terminals may use Kitty, Sixel or iTerm2 graphics; other terminals use Unicode half-block rendering with lower fidelity. No external image overlay is required. Native rendering has been tested in Kitty.
 
@@ -79,7 +81,7 @@ Screenshots of the current library browser and Now Playing interface will be add
 
 ## Installation
 
-**Current release: v0.8.1-rc1**
+**Current release: v0.8.2-rc2**
 
 AUDRUNE currently targets **Linux x86-64**.
 
@@ -89,13 +91,13 @@ Download release packages from the [AUDRUNE GitHub Releases](https://github.com/
 
 For Arch Linux, CachyOS, EndeavourOS, and other compatible distributions, download:
 
-`audrune-0.8.1rc1-1-x86_64.pkg.tar.zst`
+`audrune-0.8.2rc2-1-x86_64.pkg.tar.zst`
 
 Open a terminal in your download directory:
 
 ```bash
 cd ~/Downloads
-sudo pacman -U ./audrune-0.8.1rc1-1-x86_64.pkg.tar.zst
+sudo pacman -U ./audrune-0.8.2rc2-1-x86_64.pkg.tar.zst
 ```
 
 Launch AUDRUNE:
@@ -111,13 +113,13 @@ Pacman handles the package's declared runtime dependencies.
 Download the DEB from the release page and install it:
 
 ```bash
-sudo apt install ./audrune_0.8.1.rc1_amd64.deb
+sudo apt install ./audrune_0.8.2~rc2_amd64.deb
 ```
 
 ### Fedora 43 (RPM)
 
 ```bash
-sudo dnf install ./audrune-0.8.1-0.1.rc1.x86_64.rpm
+sudo dnf install ./audrune-0.8.2-0.1.rc2.x86_64.rpm
 ```
 
 Both packages were built and installation-tested in CI. Desktop playback on these distributions remains to be tested.
@@ -128,19 +130,19 @@ For other compatible Linux distributions, use the portable archive or build from
 
 Download:
 
-`audrune-v0.8.1-rc1-linux-x86_64.tar.gz`
+`audrune-v0.8.2-rc2-linux-x86_64.tar.gz`
 
 Extract it:
 
 ```bash
 cd ~/Downloads
-tar -xzf audrune-v0.8.1-rc1-linux-x86_64.tar.gz
+tar -xzf audrune-v0.8.2-rc2-linux-x86_64.tar.gz
 ```
 
 Enter the extracted directory:
 
 ```bash
-cd audrune-v0.8.1-rc1-linux-x86_64
+cd audrune-v0.8.2-rc2-linux-x86_64
 ```
 
 Launch:
@@ -240,7 +242,7 @@ All packages target x86-64. Native package builds, installation and removal pass
 When a matching checksum file is available, verify your download before extracting it:
 
 ```bash
-sha256sum -c audrune-v0.8.1-rc1-linux-x86_64.tar.gz.sha256
+sha256sum -c audrune-v0.8.2-rc2-linux-x86_64.tar.gz.sha256
 ```
 
 A successful verification reports `OK`.
@@ -276,7 +278,7 @@ CLI library options: `--add-library DIRECTORY`, `--remove-library DIRECTORY`, `-
 **Album:** AUDRUNE ORIGINALS  
 **Format:** FLAC
 
-Every official v0.8.1-rc1 distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
+Every official v0.8.2-rc2 distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
 
 Because even a terminal music player deserves some ridiculously heavy guitar riffs.
 
@@ -450,7 +452,7 @@ AUDRUNE aims to remain lightweight, fast, and efficient, even as its library and
 
 ### Customization
 
-The interface offers thirteen selectable themes, with further layout and keyboard customization planned.
+The interface offers fourteen selectable themes, with further layout and keyboard customization planned.
 
 ### Open Source
 
@@ -472,7 +474,7 @@ Additional contribution guidelines will be introduced as the project matures.
 
 ## Project Status
 
-**AUDRUNE v0.8.1-rc1 — Release Candidate**
+**AUDRUNE v0.8.2-rc2 — Release Candidate**
 
 AUDRUNE provides functional local music browsing, playback, queue management, playlists, and shuffle/repeat controls.
 

@@ -98,6 +98,46 @@ fn cache_path(artist: &str, album: &str) -> Option<std::path::PathBuf> {
                 .collect::<String>()
         )))
 }
+fn release_id_path(artist: &str, album: &str) -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .filter(|p| !p.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|p| std::path::PathBuf::from(p).join(".cache")))?;
+    use sha2::{Digest, Sha256};
+    let key =
+        serde_json::to_vec(&(artist.trim().to_lowercase(), album.trim().to_lowercase())).ok()?;
+    let hash = Sha256::digest(key)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    Some(
+        base.join("audrune/musicbrainz-ids")
+            .join(format!("{hash}.txt")),
+    )
+}
+fn read_release_id(artist: &str, album: &str) -> Option<String> {
+    let id = fs::read_to_string(release_id_path(artist, album)?).ok()?;
+    let id = id.trim();
+    (id.len() == 36 && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
+        .then(|| id.to_string())
+}
+fn write_release_id(artist: &str, album: &str, id: &str) {
+    if let Some(path) = release_id_path(artist, album) {
+        if let Some(parent) = path.parent() {
+            if fs::create_dir_all(parent).is_ok() {
+                let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+                if fs::write(&tmp, id).is_ok() {
+                    let _ = fs::rename(tmp, path);
+                }
+            }
+        }
+    }
+}
+fn remove_release_id(artist: &str, album: &str) {
+    if let Some(path) = release_id_path(artist, album) {
+        let _ = fs::remove_file(path);
+    }
+}
 pub fn cached(artist: &str, album: &str) -> Option<DynamicImage> {
     load_file(&cache_path(artist, album)?)
 }
@@ -109,27 +149,92 @@ pub fn mpris_art_url(track: &Path, artist: &str, album: &str) -> Option<String> 
         .filter(|p| !p.is_empty())
         .map(std::path::PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|p| std::path::PathBuf::from(p).join(".cache")))?;
-    let key = track.to_string_lossy();
-    let id = Sha256::digest(key.as_bytes())
+    let demo = track.file_name().is_some_and(|n| n == "audrune-demo.flac");
+    let image = resolve(track)
+        .or_else(|| {
+            if demo {
+                demo_cover()
+            } else {
+                cached(artist, album)
+            }
+        })
+        .or_else(fallback)?;
+    let mut bytes = Cursor::new(Vec::new());
+    image.write_to(&mut bytes, image::ImageFormat::Png).ok()?;
+    let bytes = bytes.into_inner();
+    let id = Sha256::digest(&bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
     let target = base.join("audrune/mpris-artwork").join(format!("{id}.png"));
     if !target.is_file() {
-        let demo = track.file_name().is_some_and(|n| n == "audrune-demo.flac");
-        let image = resolve(track)
-            .or_else(|| cached(artist, album))
-            .or_else(|| if demo { demo_cover() } else { None })
-            .or_else(fallback)?;
         fs::create_dir_all(target.parent()?).ok()?;
         let tmp = target.with_extension(format!("{}.tmp", std::process::id()));
-        image.save_with_format(&tmp, image::ImageFormat::Png).ok()?;
+        fs::write(&tmp, bytes).ok()?;
         fs::rename(&tmp, &target).ok()?;
     }
     url::Url::from_file_path(target).ok().map(|u| u.to_string())
 }
 fn quoted(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+// Preserve letters and numbers while treating punctuation as word separators.
+fn normalized(s: &str) -> String {
+    s.chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+fn match_rank(actual: &str, expected: &str) -> Option<u8> {
+    if actual.trim().eq_ignore_ascii_case(expected.trim()) {
+        return Some(0);
+    }
+    let a = normalized(actual);
+    let b = normalized(expected);
+    (!a.is_empty() && a == b).then_some(1)
+}
+fn search_terms(s: &str) -> String {
+    normalized(s)
+        .split_whitespace()
+        .map(quoted)
+        .collect::<Vec<_>>()
+        .join(" AND ")
+}
+#[cfg(test)]
+mod matching_tests {
+    use super::*;
+    #[test]
+    fn punctuation_variants_match() {
+        assert_eq!(
+            match_rank("De–Loused in the Comatorium", "De-Loused in the Comatorium"),
+            Some(1)
+        );
+        assert_eq!(match_rank("THE MARS VOLTA", "The Mars Volta"), Some(0));
+        assert_eq!(
+            match_rank("Frances the Mute", "De-Loused in the Comatorium"),
+            None
+        );
+        assert_eq!(match_rank("Mars Volta Tribute", "The Mars Volta"), None);
+    }
+}
+/// Opt-in diagnostics to stderr; never record artist names or file paths.
+pub fn diagnostic(message: &str) {
+    if std::env::var_os("AUDRUNE_ART_DEBUG").as_deref() == Some(std::ffi::OsStr::new("1")) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default();
+        eprintln!("[artwork {}] {}", now.as_secs(), message);
+    }
+}
+fn error_kind(e: &ureq::Error) -> String {
+    match e {
+        ureq::Error::StatusCode(code) => format!("HTTP {code}"),
+        ureq::Error::Timeout(_) => "timeout".into(),
+        _ => "transport or protocol error".into(),
+    }
 }
 pub fn fetch(artist: &str, album: &str) -> Result<Option<DynamicImage>, ()> {
     if !online_enabled()
@@ -147,95 +252,112 @@ pub fn fetch(artist: &str, album: &str) -> Result<Option<DynamicImage>, ()> {
         .timeout_global(Some(std::time::Duration::from_secs(12)))
         .build()
         .into();
-    let query = format!("artist:{} AND release:{}", quoted(artist), quoted(album));
-    let mut response = {
-        let mut retry = 0;
-        loop {
-            if !online_enabled() {
-                return Ok(None);
-            }
-            let response = agent
-                .get("https://musicbrainz.org/ws/2/release/")
-                .header(
-                    "User-Agent",
-                    "Audrune/0.8.0 (https://github.com/russticbob/audrune)",
-                )
-                .query("query", &query)
-                .query("fmt", "json")
-                .query("limit", "10")
-                .call();
-
-            match response {
-                Ok(res) => break res,
-                Err(ureq::Error::StatusCode(429 | 500 | 502 | 503 | 504)) if retry < 2 => {
-                    let seconds = [5, 15][retry];
-                    retry += 1;
-                    for _ in 0..seconds {
-                        if !online_enabled() {
-                            return Ok(None);
-                        }
-                        std::thread::sleep(std::time::Duration::from_secs(1));
+    let mut release_ids = Vec::<String>::new();
+    if let Some(id) = read_release_id(artist, album) {
+        diagnostic("Using cached MusicBrainz release ID");
+        release_ids.push(id);
+    } else {
+        let query = format!(
+            "artist:({}) AND release:({})",
+            search_terms(artist),
+            search_terms(album)
+        );
+        diagnostic("MusicBrainz search started");
+        let mut response = agent
+            .get("https://musicbrainz.org/ws/2/release/")
+            .header(
+                "User-Agent",
+                concat!(
+                    "Audrune/",
+                    env!("CARGO_PKG_VERSION"),
+                    " (https://github.com/russticbob/audrune)"
+                ),
+            )
+            .query("query", &query)
+            .query("fmt", "json")
+            .query("limit", "25")
+            .call()
+            .map_err(|e| {
+                diagnostic(&format!("MusicBrainz request failed: {}", error_kind(&e)));
+            })?;
+        diagnostic(&format!("MusicBrainz HTTP {}", response.status()));
+        let data: serde_json::Value = response
+            .body_mut()
+            .with_config()
+            .limit(2_000_000)
+            .read_json()
+            .map_err(|_| ())?;
+        let mut ranked = Vec::new();
+        for release in data["releases"].as_array().ok_or(())? {
+            let title = release["title"].as_str().unwrap_or_default();
+            let credits = release["artist-credit"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|v| {
+                            format!(
+                                "{}{}",
+                                v["name"].as_str().unwrap_or_default(),
+                                v["joinphrase"].as_str().unwrap_or_default()
+                            )
+                        })
+                        .collect::<String>()
+                })
+                .unwrap_or_default();
+            if let (Some(title_rank), Some(artist_rank)) =
+                (match_rank(title, album), match_rank(&credits, artist))
+            {
+                if let Some(id) = release["id"].as_str() {
+                    if id.len() == 36 && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
+                        ranked.push((title_rank + artist_rank, id.to_string()));
                     }
                 }
-                Err(_) => return Err(()),
             }
         }
-    };
-    let data: serde_json::Value = response
-        .body_mut()
-        .with_config()
-        .limit(2_000_000)
-        .read_json()
-        .map_err(|_| ())?;
-    let mut service_error = false;
-    for release in data["releases"].as_array().ok_or(())? {
-        let title = release["title"].as_str().unwrap_or_default();
-        let credits = release["artist-credit"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|v| {
-                        format!(
-                            "{}{}",
-                            v["name"].as_str().unwrap_or_default(),
-                            v["joinphrase"].as_str().unwrap_or_default()
-                        )
-                    })
-                    .collect::<String>()
-            })
-            .unwrap_or_default();
-        if title.trim().to_lowercase() != album.trim().to_lowercase()
-            || credits.trim().to_lowercase() != artist.trim().to_lowercase()
-        {
-            continue;
-        }
-        let id = release["id"].as_str().ok_or(())?;
-        if id.len() != 36
-            || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
-            || !online_enabled()
-        {
+        ranked.sort_by_key(|(rank, _)| *rank);
+        release_ids.extend(ranked.into_iter().map(|(_, id)| id));
+        diagnostic(&format!("Matched {} release candidates", release_ids.len()));
+    }
+    for id in release_ids {
+        if !online_enabled() {
             return Ok(None);
         }
+        write_release_id(artist, album, &id);
+        diagnostic(&format!("CAA request release {id}"));
         let response = agent
             .get(format!(
                 "https://coverartarchive.org/release/{id}/front-500"
             ))
             .header(
                 "User-Agent",
-                "Audrune/0.8.0 (https://github.com/russticbob/audrune)",
+                concat!(
+                    "Audrune/",
+                    env!("CARGO_PKG_VERSION"),
+                    " (https://github.com/russticbob/audrune)"
+                ),
             )
             .call();
         let mut res = match response {
-            Ok(r) => r,
-            Err(ureq::Error::StatusCode(404)) => continue,
-            Err(_) => {
-                service_error = true;
+            Ok(r) => {
+                diagnostic(&format!("CAA HTTP {}", r.status()));
+                r
+            }
+            Err(ureq::Error::StatusCode(404)) => {
+                diagnostic("CAA HTTP 404");
+                remove_release_id(artist, album);
                 continue;
             }
+            Err(e) => {
+                diagnostic(&format!("CAA request failed: {}", error_kind(&e)));
+                return Err(());
+            }
         };
-        let Ok(bytes) = res.body_mut().with_config().limit(MAX_BYTES).read_to_vec() else {
-            continue;
-        };
+        let bytes = res
+            .body_mut()
+            .with_config()
+            .limit(MAX_BYTES)
+            .read_to_vec()
+            .map_err(|_| ())?;
         let Some(img) = decode(&bytes) else {
             continue;
         };
@@ -246,14 +368,18 @@ pub fn fetch(artist: &str, album: &str) -> Result<Option<DynamicImage>, ()> {
             if fs::create_dir_all(p.parent().ok_or(())?).is_ok() {
                 let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
                 if img.save_with_format(&tmp, image::ImageFormat::Png).is_ok() {
-                    let _ = fs::rename(&tmp, &p);
+                    if fs::rename(&tmp, &p).is_ok() {
+                        diagnostic("Artwork cache write succeeded");
+                    }
                 }
                 let _ = fs::remove_file(tmp);
             }
         }
+        diagnostic("Artwork retrieved");
         return Ok(Some(img));
     }
-    if service_error { Err(()) } else { Ok(None) }
+    diagnostic("No matching cover");
+    Ok(None)
 }
 
 pub fn clear_cache() -> std::io::Result<usize> {

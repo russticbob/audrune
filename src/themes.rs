@@ -11,6 +11,14 @@ pub struct Theme {
 }
 pub const THEMES: &[Theme] = &[
     Theme {
+        name: "Audrune",
+        accent: Color::Rgb(239, 35, 60),
+        border: Color::Rgb(163, 13, 37),
+        text: Color::Rgb(255, 255, 255),
+        muted: Color::Rgb(170, 170, 175),
+        gauge: Color::Rgb(23, 23, 25),
+    },
+    Theme {
         name: "Tokyo Night",
         accent: Color::Rgb(125, 207, 255),
         border: Color::Rgb(187, 154, 247),

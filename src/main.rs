@@ -676,15 +676,20 @@ fn run(
     picker: ratatui_image::picker::Picker,
 ) -> io::Result<()> {
     let mut artwork_path: Option<PathBuf> = None;
+    let mut artwork_album: Option<(String, String)> = None;
     let mut cover = None;
     let mut online = artwork::online_enabled();
     let mut art_job = None::<(
-        PathBuf,
+        (String, String),
         std::sync::mpsc::Receiver<Result<Option<image::DynamicImage>, ()>>,
     )>;
-    let mut attempted = std::collections::HashSet::new();
+    let mut failures = 0u32;
+    let mut cooldown = std::time::Instant::now();
+    let mut retry_after = std::collections::HashMap::<(String, String), std::time::Instant>::new();
     let mut needs_online = false;
-    let mut art_error = false;
+    let mut media_art_track: Option<PathBuf> = None;
+    let mut media_art_url: Option<String> = None;
+    let mut media_art_refresh = true;
     let mut songs = songs.to_vec();
     let mut music = build_music(&songs);
     let mut app = App::new();
@@ -932,7 +937,12 @@ fn run(
             .playing_track
             .as_ref()
             .and_then(|track| queued_song(&music, track));
-        let media_art_url = song.and_then(|s| artwork::mpris_art_url(&s.path, &s.artist, &s.album));
+        let current_art_track = song.map(|s| s.path.clone());
+        if current_art_track != media_art_track || media_art_refresh {
+            media_art_url = song.and_then(|s| artwork::mpris_art_url(&s.path, &s.artist, &s.album));
+            media_art_track = current_art_track;
+            media_art_refresh = false;
+        }
         *media_state.lock().unwrap() = mpris::State {
             track: song.map(|s| {
                 (
@@ -945,53 +955,93 @@ fn run(
             }),
             playing: !audio.is_paused() && !audio.is_finished(),
             position: position.as_micros() as i64,
-            art_url: media_art_url,
+            art_url: media_art_url.clone(),
         };
         let track_path = song.map(|s| s.path.clone());
         if track_path != artwork_path {
-            art_error = false;
-            needs_online = false;
-            cover = song
-                .and_then(|s| {
-                    let demo = s.path.file_name().is_some_and(|n| n == "audrune-demo.flac");
-                    let local = artwork::resolve(&s.path).or_else(|| {
-                        if demo {
-                            artwork::demo_cover()
-                        } else {
-                            artwork::cached(&s.artist, &s.album)
-                        }
-                    });
-                    needs_online = local.is_none() && !demo;
-                    local.or_else(artwork::fallback)
-                })
-                .map(|img| picker.new_resize_protocol(img));
+            let album_key = song.map(|s| {
+                (
+                    s.artist.trim().to_lowercase(),
+                    s.album.trim().to_lowercase(),
+                )
+            });
+            let retain = album_key.is_some()
+                && album_key == artwork_album
+                && !needs_online
+                && cover.is_some()
+                && artwork_path.is_some();
+            if let Some(s) = song {
+                let demo = s.path.file_name().is_some_and(|n| n == "audrune-demo.flac");
+                let local = artwork::resolve(&s.path).or_else(|| {
+                    if demo {
+                        artwork::demo_cover()
+                    } else {
+                        artwork::cached(&s.artist, &s.album)
+                    }
+                });
+                if let Some(img) = local {
+                    cover = Some(picker.new_resize_protocol(img));
+                    needs_online = false;
+                } else if !retain {
+                    cover = artwork::fallback().map(|img| picker.new_resize_protocol(img));
+                    needs_online = !demo;
+                }
+            } else {
+                cover = None;
+                needs_online = false;
+            }
+            artwork_album = album_key;
             artwork_path = track_path.clone();
         }
-        if let Some((path, rx)) = &art_job {
-            match rx.try_recv() {
-                Ok(result) => {
-                    if online && Some(path) == track_path.as_ref() {
-                        art_error = result.is_err();
+        if let Some((key, rx)) = &art_job {
+            let result = match rx.try_recv() {
+                Ok(result) => Some(result),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(Err(())),
+                Err(std::sync::mpsc::TryRecvError::Empty) => None,
+            };
+            if let Some(result) = result {
+                if online {
+                    let now = std::time::Instant::now();
+                    if result.is_err() {
+                        failures = failures.saturating_add(1);
+                        cooldown = now + Duration::from_secs(30 * (1u64 << failures.min(5)));
+                        artwork::diagnostic(&format!(
+                            "Failure {failures}; retry in {}s",
+                            cooldown.duration_since(now).as_secs()
+                        ));
+                    } else {
+                        failures = 0;
+                        cooldown = now;
+                        retry_after.insert(key.clone(), now + Duration::from_secs(3600));
+                    }
+                    if needs_online
+                        && song.is_some_and(|s| (&s.artist, &s.album) == (&key.0, &key.1))
+                    {
                         if let Ok(Some(img)) = result {
                             cover = Some(picker.new_resize_protocol(img));
                             needs_online = false;
+                            media_art_refresh = true;
                         }
                     }
-                    art_job = None;
                 }
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => art_job = None,
-                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                art_job = None;
             }
         }
+        let art_error = online && needs_online && std::time::Instant::now() < cooldown;
         if online && needs_online && art_job.is_none() {
             if let Some(s) = song {
                 let key = (s.artist.clone(), s.album.clone());
                 if let Some(img) = artwork::cached(&s.artist, &s.album) {
                     cover = Some(picker.new_resize_protocol(img));
                     needs_online = false;
-                } else if attempted.insert(key.clone()) {
+                    media_art_refresh = true;
+                } else if retry_after
+                    .get(&key)
+                    .is_none_or(|until| std::time::Instant::now() >= *until)
+                    && std::time::Instant::now() >= cooldown
+                {
                     let (tx, rx) = std::sync::mpsc::channel();
-                    art_job = Some((s.path.clone(), rx));
+                    art_job = Some((key.clone(), rx));
                     std::thread::spawn(move || {
                         let result = artwork::fetch(&key.0, &key.1);
                         std::thread::sleep(std::time::Duration::from_millis(1100));
@@ -1002,6 +1052,9 @@ fn run(
         }
         let theme = themes::THEMES[theme_index];
         terminal.draw(|frame| {
+            if theme.name == "Audrune" {
+                frame.render_widget(Block::default().style(Style::default().bg(ratatui::style::Color::Rgb(11, 11, 13))), frame.area());
+            }
             let sections = Layout::default()
                 .direction(Direction::Vertical)
                 .constraints([
@@ -1089,7 +1142,7 @@ fn run(
                 app.repeat_mode.label(),
                 app.shuffle_mode.label(),
                 playback_status,
-                if !online { "OFF" } else if art_job.is_some() { "ON · searching" } else if art_error { "ON · service unavailable" } else if needs_online { "ON · no cover found" } else { "ON" },
+                if !online { "OFF".to_string() } else if !needs_online { "ON".to_string() } else if art_job.is_some() { format!("ON · attempt {} · searching", failures.saturating_add(1)) } else if art_error { format!("ON · attempt {} · in {}s", failures.saturating_add(1), cooldown.saturating_duration_since(std::time::Instant::now()).as_secs().saturating_add(1)) } else { "ON · no cover found".to_string() },
                 playing,
             );
 
@@ -1623,8 +1676,11 @@ Y: import | N: skip session | I: ignore forever",
                     } else {
                         match artwork::clear_cache() {
                             Ok(n) => {
-                                attempted.clear();
+                                failures = 0;
+                                cooldown = std::time::Instant::now();
+                                retry_after.clear();
                                 artwork_path = None;
+                                media_art_refresh = true;
                                 format!("Cleared {n} cached covers")
                             }
                             Err(e) => e.to_string(),
@@ -1634,8 +1690,9 @@ Y: import | N: skip session | I: ignore forever",
                 KeyCode::Char('O') => match artwork::set_online(!online) {
                     Ok(()) => {
                         online = !online;
-                        art_error = false;
-                        attempted.clear();
+                        failures = 0;
+                        cooldown = std::time::Instant::now();
+                        retry_after.clear();
                         app.status = if online {
                             "Art discovery enabled (MusicBrainz / Cover Art Archive)".into()
                         } else {

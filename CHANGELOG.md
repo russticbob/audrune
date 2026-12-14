@@ -4,6 +4,23 @@ All notable changes to AUDRUNE will be documented in this file.
 
 AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta or release candidates.
 
+## [0.8.2-rc2] - 2026-12-14
+
+### Added
+- Signature crimson Audrune theme (14 selectable themes).
+- Opt-in artwork diagnostics and consistent attempt/countdown status.
+
+### Fixed
+- Retain valid artwork across tracks on the same album.
+- Broaden MusicBrainz queries and normalize punctuation and whitespace while validating artist and album.
+- Prefer exact matches, try alternate releases, and persist release IDs across temporary cover-service failures.
+- Back off temporary provider failures and reset the failure counter after successful responses.
+- Avoid regenerating MPRIS artwork on every UI refresh.
+
+### Notes
+- Alternate edition artwork may differ from the original cover.
+- Live artwork retrieval and album-wide caching tested on CachyOS; broader distro QA remains pending.
+
 ## [0.8.1-rc1] - 2026-12-12
 
 ### Added
