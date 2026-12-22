@@ -1,5 +1,6 @@
 use lofty::{file::TaggedFileExt, prelude::Accessor, probe::Probe};
 use std::{
+    collections::{BTreeMap, BTreeSet},
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::{Path, PathBuf},
@@ -78,6 +79,12 @@ fn safe_component(value: &str) -> String {
 // Compare decoded samples, not container metadata. Unsupported audio is never assumed identical.
 fn same_audio(data: &[u8], path: &Path) -> bool {
     use rodio::{Decoder, Source};
+    // Byte-identical files need no expensive full-track decode.
+    if fs::metadata(path).is_ok_and(|m| m.len() == data.len() as u64)
+        && fs::read(path).is_ok_and(|bytes| bytes == data)
+    {
+        return true;
+    }
     let Ok(file) = File::open(path) else {
         return false;
     };
@@ -99,7 +106,12 @@ fn same_audio(data: &[u8], path: &Path) -> bool {
         }
     }
 }
-fn copy_unique(mut input: impl Read, root: &Path, name: &Path, size: u64) -> io::Result<bool> {
+fn copy_unique(
+    mut input: impl Read,
+    root: &Path,
+    name: &Path,
+    size: u64,
+) -> io::Result<(bool, PathBuf)> {
     if size > LIMIT {
         return Err(io::Error::other("File exceeds import limit"));
     }
@@ -159,7 +171,7 @@ fn copy_unique(mut input: impl Read, root: &Path, name: &Path, size: u64) -> io:
         let entry = entry?;
         if entry.file_type()?.is_file() && audio(&entry.path()) && same_audio(&data, &entry.path())
         {
-            return Ok(false);
+            return Ok((false, dir));
         }
     }
     let dest = dir.join(filename);
@@ -178,14 +190,14 @@ fn copy_unique(mut input: impl Read, root: &Path, name: &Path, size: u64) -> io:
                     let _ = fs::remove_file(&p);
                     return Err(e);
                 }
-                return Ok(true);
+                return Ok((true, dir));
             }
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
                 if fs::symlink_metadata(&p)?.file_type().is_file()
                     && fs::metadata(&p)?.len() == size
                     && fs::read(&p)? == data
                 {
-                    return Ok(false);
+                    return Ok((false, dir));
                 }
             }
             Err(e) => return Err(e),
@@ -193,22 +205,145 @@ fn copy_unique(mut input: impl Read, root: &Path, name: &Path, size: u64) -> io:
     }
     Err(io::Error::other("Too many filename collisions"))
 }
+// Pick a unique album for an archive entry, walking up its original
+// directory hierarchy. Never arbitrarily assign extras to one of several albums.
+fn album_for_entry<'a>(
+    name: &Path,
+    folders: &'a BTreeMap<PathBuf, BTreeSet<PathBuf>>,
+) -> Option<&'a Path> {
+    for parent in name.parent()?.ancestors() {
+        if let Some(albums) = folders.get(parent) {
+            return (albums.len() == 1).then(|| albums.first().unwrap().as_path());
+        }
+    }
+    None
+}
+
+fn cover_extension(name: &Path) -> Option<String> {
+    let stem = name.file_stem()?.to_str()?.to_ascii_lowercase();
+    let ext = name.extension()?.to_str()?.to_ascii_lowercase();
+    let cover = [
+        "cover",
+        "folder",
+        "front",
+        "album",
+        "albumart",
+        "cover art",
+        "front cover",
+        "album cover",
+    ];
+    (cover.contains(&stem.as_str()) && ["jpg", "jpeg", "png", "webp"].contains(&ext.as_str()))
+        .then_some(ext)
+}
+
+// Create only real directories beneath the already verified album directory.
+fn extra_directory(album: &Path, relative: &Path) -> io::Result<PathBuf> {
+    let mut dir = album.to_path_buf();
+    for component in std::iter::once(std::ffi::OsStr::new("extras")).chain(relative.iter()) {
+        dir.push(safe_component(&component.to_string_lossy()));
+        match fs::create_dir(&dir) {
+            Ok(()) => {}
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+        if !fs::symlink_metadata(&dir)?.file_type().is_dir() {
+            return Err(io::Error::other("Unsafe extras directory"));
+        }
+    }
+    Ok(dir)
+}
+
+// Preserve bundled cover art at a filename the player recognizes. Existing
+// files are never overwritten; additional art and accessories go into extras.
+fn copy_asset(mut input: impl Read, album: &Path, name: &Path, size: u64) -> io::Result<()> {
+    if size > 512 * 1024 * 1024 {
+        return Err(io::Error::other("Archive asset exceeds 512 MiB"));
+    }
+    let mut data = Vec::new();
+    input.by_ref().take(size + 1).read_to_end(&mut data)?;
+    if data.len() as u64 != size {
+        return Err(io::Error::other("Unexpected archive asset size"));
+    }
+    if let Some(ext) = cover_extension(name) {
+        let target = album.join(format!("cover.{ext}"));
+        if crate::artwork::load_file_from_bytes(&data).is_some() {
+            match write_asset(&target, &data)? {
+                true => return Ok(()),
+                false => {} // Distinct existing cover; preserve this one under extras.
+            }
+        }
+    }
+    let dir = extra_directory(album, name.parent().unwrap_or(Path::new("")))?;
+    let filename = safe_component(
+        &name
+            .file_name()
+            .ok_or_else(|| io::Error::other("Invalid asset filename"))?
+            .to_string_lossy(),
+    );
+    let dest = dir.join(filename);
+    let stem = dest.file_stem().unwrap_or_default().to_string_lossy();
+    let ext = dest
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    for n in 0..10000 {
+        let target = if n == 0 {
+            dest.clone()
+        } else {
+            dir.join(format!("{stem} ({n}){ext}"))
+        };
+        if write_asset(&target, &data)? {
+            return Ok(());
+        }
+    }
+    Err(io::Error::other("Too many asset filename collisions"))
+}
+
+// true means safely stored or byte-identical to a regular existing file.
+fn write_asset(path: &Path, data: &[u8]) -> io::Result<bool> {
+    match OpenOptions::new().write(true).create_new(true).open(path) {
+        Ok(mut file) => {
+            if let Err(e) = file.write_all(data) {
+                drop(file);
+                let _ = fs::remove_file(path);
+                return Err(e);
+            }
+            Ok(true)
+        }
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            let meta = fs::symlink_metadata(path)?;
+            Ok(meta.file_type().is_file()
+                && meta.len() == data.len() as u64
+                && fs::read(path)? == data)
+        }
+        Err(e) => Err(e),
+    }
+}
+
 #[derive(Default)]
 pub struct ImportResult {
     pub imported: usize,
     pub duplicates: usize,
+    pub preserved_entries: usize,
     pub retained_entries: usize,
 }
+
+impl ImportResult {
+    pub fn has_processed_audio(&self) -> bool {
+        self.imported + self.duplicates > 0
+    }
+}
+
 pub fn import(path: &Path, dest: &Path) -> io::Result<ImportResult> {
     if !dest.is_dir() {
         return Err(io::Error::other("Import destination offline"));
     }
     if audio(path) {
-        let added = copy_unique(File::open(path)?, dest, path, fs::metadata(path)?.len())?;
+        let (added, _) = copy_unique(File::open(path)?, dest, path, fs::metadata(path)?.len())?;
         return Ok(ImportResult {
             imported: added as usize,
             duplicates: (!added) as usize,
-            retained_entries: 0,
+            ..ImportResult::default()
         });
     }
     let mut zip = zip::ZipArchive::new(File::open(path)?)?;
@@ -221,7 +356,7 @@ pub fn import(path: &Path, dest: &Path) -> io::Result<ImportResult> {
         if f.enclosed_name().is_none() {
             return Err(io::Error::other("Unsafe archive path"));
         }
-        if f.is_file() && audio(Path::new(f.name()?.as_ref())) {
+        if f.is_file() {
             total = total.saturating_add(f.size());
         }
     }
@@ -229,27 +364,56 @@ pub fn import(path: &Path, dest: &Path) -> io::Result<ImportResult> {
         return Err(io::Error::other("Archive exceeds import limit"));
     }
     let mut result = ImportResult::default();
+    let mut folders = BTreeMap::<PathBuf, BTreeSet<PathBuf>>::new();
+    // Process audio first so the destination album directories are known.
     for i in 0..zip.len() {
         let mut f = zip.by_index(i)?;
-        if !f.is_file() || !audio(Path::new(f.name()?.as_ref())) {
-            if !f.is_dir() {
-                result.retained_entries += 1;
-            }
+        let name = f
+            .enclosed_name()
+            .ok_or_else(|| io::Error::other("Unsafe archive path"))?;
+        if !f.is_file() || !audio(&name) || f.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000)
+        {
             continue;
         }
-        if f.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) {
-            result.retained_entries += 1;
+        let size = f.size();
+        let (added, dir) = copy_unique(&mut f, dest, &name, size)?;
+        if added {
+            result.imported += 1;
+        } else {
+            result.duplicates += 1;
+        }
+        for parent in name.parent().unwrap_or(Path::new("")).ancestors() {
+            folders
+                .entry(parent.to_path_buf())
+                .or_default()
+                .insert(dir.clone());
+        }
+    }
+    // Then preserve all assignable non-audio entries without extracting links.
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i)?;
+        if f.is_dir() {
             continue;
         }
         let name = f
             .enclosed_name()
-            .and_then(|p| p.file_name().map(|n| n.to_owned()))
-            .ok_or_else(|| io::Error::other("Invalid filename"))?;
+            .ok_or_else(|| io::Error::other("Unsafe archive path"))?;
+        if !f.is_file() || f.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) {
+            result.retained_entries += 1;
+            continue;
+        }
+        if audio(&name) {
+            continue;
+        }
+        let Some(album) = album_for_entry(&name, &folders) else {
+            result.retained_entries += 1;
+            continue;
+        };
         let size = f.size();
-        if copy_unique(&mut f, dest, Path::new(&name), size)? {
-            result.imported += 1;
+        if copy_asset(&mut f, album, &name, size).is_ok() {
+            result.preserved_entries += 1;
         } else {
-            result.duplicates += 1;
+            result.retained_entries += 1;
         }
     }
     Ok(result)
@@ -274,4 +438,135 @@ pub fn ignore_forever(path: &Path) -> io::Result<()> {
     fs::create_dir_all(file.parent().unwrap())?;
     let mut out = OpenOptions::new().create(true).append(true).open(file)?;
     writeln!(out, "{name}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Fixture(PathBuf);
+    impl Fixture {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "audrune-import-test-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos(),
+            ));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn bandcamp_style_zip_preserves_cover_and_extras_and_original() {
+        let fixture = Fixture::new();
+        let source = fixture.0.join("album.zip");
+        let dest = fixture.0.join("library");
+        fs::create_dir(&dest).unwrap();
+        let mut zip = zip::ZipWriter::new(File::create(&source).unwrap());
+        let options = zip::write::SimpleFileOptions::default();
+        for (name, bytes) in [
+            (
+                "Band - Album/01 - Demo.flac",
+                include_bytes!("../assets/demo/audrune-demo.flac").as_slice(),
+            ),
+            (
+                "Band - Album/cover.png",
+                include_bytes!("../assets/demo/cover.png").as_slice(),
+            ),
+            (
+                "Band - Album/credits.txt",
+                b"Bandcamp album credits".as_slice(),
+            ),
+        ] {
+            zip.start_file(name, options).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        zip.finish().unwrap();
+
+        let result = import(&source, &dest).unwrap();
+        assert_eq!(result.imported, 1);
+        assert_eq!(result.preserved_entries, 2);
+        assert_eq!(result.retained_entries, 0);
+        assert!(result.has_processed_audio());
+        assert!(source.is_file(), "import must never delete the source");
+        let artist = fs::read_dir(&dest).unwrap().next().unwrap().unwrap().path();
+        let album = fs::read_dir(artist)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert_eq!(
+            fs::read(album.join("cover.png")).unwrap(),
+            include_bytes!("../assets/demo/cover.png")
+        );
+        assert_eq!(
+            fs::read(album.join("extras/Band - Album/credits.txt")).unwrap(),
+            b"Bandcamp album credits"
+        );
+
+        let duplicate = import(&source, &dest).unwrap();
+        assert_eq!(duplicate.imported, 0);
+        assert_eq!(duplicate.duplicates, 1);
+        assert_eq!(duplicate.preserved_entries, 2);
+        assert!(duplicate.has_processed_audio());
+        assert!(source.is_file());
+    }
+
+    #[test]
+    fn a_distinct_existing_cover_is_never_overwritten() {
+        let fixture = Fixture::new();
+        let old_cover = fixture.0.join("cover.png");
+        fs::write(&old_cover, b"existing cover").unwrap();
+        let incoming = include_bytes!("../assets/demo/cover.png");
+        copy_asset(
+            incoming.as_slice(),
+            &fixture.0,
+            Path::new("cover.png"),
+            incoming.len() as u64,
+        )
+        .unwrap();
+        assert_eq!(fs::read(&old_cover).unwrap(), b"existing cover");
+        assert_eq!(
+            fs::read(fixture.0.join("extras/cover.png")).unwrap(),
+            incoming
+        );
+    }
+
+    #[test]
+    fn ambiguous_extras_are_not_assigned_to_the_wrong_album() {
+        let folders = BTreeMap::from([
+            (
+                PathBuf::from(""),
+                BTreeSet::from([PathBuf::from("A"), PathBuf::from("B")]),
+            ),
+            (
+                PathBuf::from("disc-a"),
+                BTreeSet::from([PathBuf::from("A")]),
+            ),
+        ]);
+        assert_eq!(
+            album_for_entry(Path::new("disc-a/cover.png"), &folders),
+            Some(Path::new("A"))
+        );
+        assert_eq!(album_for_entry(Path::new("booklet.pdf"), &folders), None);
+        let incomplete = ImportResult {
+            imported: 1,
+            retained_entries: 1,
+            ..Default::default()
+        };
+        assert!(
+            incomplete.has_processed_audio(),
+            "the UI offers the choice with a warning"
+        );
+    }
 }

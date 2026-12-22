@@ -22,12 +22,20 @@ pub struct Song {
 }
 
 pub fn scan_music(roots: &[PathBuf]) -> Vec<Song> {
+    scan_music_impl(roots, true)
+}
+
+pub fn scan_user_music(roots: &[PathBuf]) -> Vec<Song> {
+    scan_music_impl(roots, false)
+}
+
+fn scan_music_impl(roots: &[PathBuf], include_demo: bool) -> Vec<Song> {
     let mut songs = Vec::new();
     let mut visited = HashSet::new();
     for root in roots {
         scan_directory(root, &mut songs, &mut visited);
     }
-    if let Some(demo_dir) = find_demo_directory() {
+    if include_demo && let Some(demo_dir) = find_demo_directory() {
         scan_directory(&demo_dir, &mut songs, &mut visited);
     }
     songs

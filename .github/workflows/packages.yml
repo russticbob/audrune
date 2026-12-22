@@ -2,7 +2,7 @@ name: Linux packages
 on:
   workflow_dispatch:
   push:
-    branches: [feature/smooth-spectrum, feature/rc2-reliability]
+    branches: [feature/smooth-spectrum, feature/rc2-reliability, feature/rc3]
 permissions:
   contents: read
 jobs:

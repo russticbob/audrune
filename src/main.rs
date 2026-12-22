@@ -1,10 +1,13 @@
 mod artwork;
+mod equalizer;
+mod freedoom;
 mod importer;
 mod library;
 mod locations;
 mod manager;
 mod mpris;
 mod player;
+mod roast;
 mod themes;
 
 use clap::Parser;
@@ -24,6 +27,12 @@ struct Cli {
     /// List configured music library directories
     #[arg(long)]
     list_libraries: bool,
+    #[arg(long, hide = true, value_parser = ["me"], conflicts_with_all = ["import", "add_library", "remove_library", "list_libraries", "hurtmeplenty", "freedoom_worker"])]
+    roast: Option<String>,
+    #[arg(long, hide = true)]
+    hurtmeplenty: bool,
+    #[arg(long, hide = true)]
+    freedoom_worker: bool,
 }
 
 use std::{
@@ -42,11 +51,109 @@ use crossterm::{
 use ratatui::{
     Terminal,
     backend::CrosstermBackend,
-    layout::{Constraint, Direction, Layout},
+    layout::{Constraint, Direction, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span, Text},
     widgets::{Block, Borders, Clear, Gauge, List, ListItem, ListState, Paragraph},
 };
+
+const SPECTRUM_BANDS: usize = 48;
+
+// Use shared layout geometry for the spectrum, cover and game frame.
+fn library_player_areas(area: Rect, expanded_game: bool) -> (Rect, Rect) {
+    let (direction, library_percent) = if area.width < 110 {
+        (Direction::Vertical, if expanded_game { 20 } else { 35 })
+    } else {
+        (Direction::Horizontal, if expanded_game { 30 } else { 60 })
+    };
+    let panels = Layout::default().direction(direction)
+        .constraints([Constraint::Percentage(library_percent), Constraint::Percentage(100 - library_percent)])
+        .split(area);
+    (panels[0], panels[1])
+}
+
+fn player_panel_areas(area: Rect, show_cover: bool, expanded_game: bool) -> (Rect, Option<Rect>) {
+    if show_cover {
+        let width = if expanded_game {
+            ((u32::from(area.width) * 70 / 100) as u16)
+                .max(24).min(area.width.saturating_sub(24))
+        } else { 24 };
+        let panels = Layout::horizontal([Constraint::Min(24), Constraint::Length(width)]).split(area);
+        (panels[0], Some(panels[1]))
+    } else {
+        (area, None)
+    }
+}
+
+// Keep the FFT and smoothing at a fixed resolution. Combine neighboring
+// frequency bands into display columns when the pane is too narrow.
+fn fit_spectrum(levels: &[u8], inner_width: u16) -> Vec<u8> {
+    let columns = levels.len().min(usize::from(inner_width));
+    (0..columns)
+        .map(|i| {
+            let start = i * levels.len() / columns;
+            let end = (i + 1) * levels.len() / columns;
+            levels[start..end].iter().copied().max().unwrap_or(0)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod spectrum_layout_tests {
+    use super::*;
+
+    #[test]
+    fn spectrum_fits_player_pane_with_or_without_cover() {
+        let levels = vec![16; SPECTRUM_BANDS];
+        for terminal_width in [40, 80, 109, 110, 120, 140, 160, 180, 240, 300] {
+            let area = Rect::new(0, 0, terminal_width, 32);
+            let (_, player) = library_player_areas(area, false);
+            for cover in [false, true] {
+                let (details, artwork) = player_panel_areas(player, cover && player.width >= 48, false);
+                let inner = Block::default().borders(Borders::ALL).inner(details);
+                let bars = fit_spectrum(&levels, inner.width);
+                assert_eq!(bars.len(), SPECTRUM_BANDS.min(usize::from(inner.width)));
+                assert!(bars.iter().all(|&level| level == 16));
+                if let Some(artwork) = artwork {
+                    assert_eq!(artwork.width, 24);
+                    assert_eq!(details.width + artwork.width, player.width);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn expanded_game_uses_more_space_without_wrapping_spectrum() {
+        for width in [60, 80, 109, 110, 120, 160, 240, 300] {
+            let area = Rect::new(0, 0, width, 32);
+            let (_, compact) = library_player_areas(area, false);
+            let (_, expanded) = library_player_areas(area, true);
+            let (details, artwork) = player_panel_areas(expanded, expanded.width >= 48, true);
+            let artwork = artwork.unwrap();
+            assert!(artwork.width >= 24 && details.width >= 24);
+            assert_eq!(details.width + artwork.width, expanded.width);
+            if compact.width >= 48 && expanded.width > 48 { assert!(artwork.width > 24); }
+            let inner = Block::default().borders(Borders::ALL).inner(details);
+            assert!(fit_spectrum(&[16; SPECTRUM_BANDS], inner.width).len() <= usize::from(inner.width));
+        }
+    }
+
+    #[test]
+    fn spectrum_preserves_frequency_peaks_when_compacted() {
+        let mut levels = vec![0; SPECTRUM_BANDS];
+        levels[0] = 21;
+        levels[23] = 29;
+        levels[47] = 32;
+        let bars = fit_spectrum(&levels, 13);
+        assert_eq!(bars.len(), 13);
+        assert_eq!(bars[0], 21);
+        assert!(bars.contains(&29));
+        assert_eq!(bars[12], 32);
+        assert_eq!(fit_spectrum(&levels, 80), levels);
+        assert!(fit_spectrum(&levels, 0).is_empty());
+        assert!(fit_spectrum(&[], 10).is_empty());
+    }
+}
 
 #[derive(Clone)]
 enum View {
@@ -242,11 +349,18 @@ fn format_time(duration: Duration) -> String {
 
 fn main() -> io::Result<()> {
     let cli = Cli::parse();
+    if cli.freedoom_worker {
+        return freedoom::worker();
+    }
     if let Some(path) = cli.import {
         return import_playlist(&path);
     }
 
     let mut roots = locations::load()?;
+    if cli.roast.is_some() {
+        roast::print(&library::scan_user_music(&roots));
+        return Ok(());
+    }
     if let Some(path) = cli.add_library {
         let path = path.canonicalize()?;
         if !path.is_dir() {
@@ -295,7 +409,7 @@ fn main() -> io::Result<()> {
         }
     };
 
-    let result = run(&mut terminal, &songs, picker);
+    let result = run(&mut terminal, &songs, picker, cli.hurtmeplenty);
 
     let _ = disable_raw_mode();
     let _ = execute!(terminal.backend_mut(), LeaveAlternateScreen);
@@ -670,22 +784,108 @@ fn build_music(songs: &[library::Song]) -> MusicLibrary<'_> {
     music
 }
 
+type AlbumKey = (String, String);
+type ArtResult = Result<Option<image::DynamicImage>, artwork::FetchError>;
+
+#[derive(Clone, Copy)]
+enum ArtRetryKind {
+    Transient,
+    Provider,
+    Missing,
+}
+
+struct ArtRetry {
+    failures: u32,
+    until: std::time::Instant,
+    kind: ArtRetryKind,
+}
+
+impl ArtRetry {
+    fn after_error(previous: Option<&Self>, error: artwork::FetchError, now: std::time::Instant) -> Self {
+        let failures = previous.map_or(0, |r| r.failures);
+        let (failures, delay, kind) = match error {
+            artwork::FetchError::Transient => {
+                let failures = failures.saturating_add(1);
+                let delay = Duration::from_secs(10 * (1u64 << failures.saturating_sub(1).min(4)));
+                (failures, delay, ArtRetryKind::Transient)
+            }
+            artwork::FetchError::Deferred(delay) => (failures, delay, ArtRetryKind::Provider),
+        };
+        Self { failures, until: now.checked_add(delay).unwrap_or(now), kind }
+    }
+
+    fn missing(now: std::time::Instant) -> Self {
+        Self { failures: 0, until: now + Duration::from_secs(3600), kind: ArtRetryKind::Missing }
+    }
+}
+
+#[cfg(test)]
+mod art_retry_tests {
+    use super::*;
+
+    #[test]
+    fn transient_backoff_is_short_and_bounded() {
+        let now = std::time::Instant::now();
+        let mut previous = None;
+        for delay in [10, 20, 40, 80, 160, 160] {
+            let retry = ArtRetry::after_error(previous.as_ref(), artwork::FetchError::Transient, now);
+            assert_eq!(retry.until.duration_since(now).as_secs(), delay);
+            previous = Some(retry);
+        }
+    }
+
+    #[test]
+    fn provider_deferral_does_not_inflate_album_failure_count() {
+        let now = std::time::Instant::now();
+        let failed = ArtRetry::after_error(None, artwork::FetchError::Transient, now);
+        let deferred = ArtRetry::after_error(Some(&failed), artwork::FetchError::Deferred(Duration::from_secs(60)), now);
+        assert_eq!(deferred.failures, 1);
+        assert_eq!(deferred.until.duration_since(now).as_secs(), 60);
+        assert_eq!(ArtRetry::missing(now).until.duration_since(now).as_secs(), 3600);
+        let fresh_album = ArtRetry::after_error(None, artwork::FetchError::Transient, now);
+        assert_eq!(fresh_album.failures, 1);
+    }
+}
+
 fn run(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     songs: &[library::Song],
     picker: ratatui_image::picker::Picker,
+    freedoom_enabled: bool,
 ) -> io::Result<()> {
+    let game_graphics_supported = freedoom::supports_graphics(picker.protocol_type());
+    let native_kitty_video = matches!(picker.protocol_type(), ratatui_image::picker::ProtocolType::Kitty)
+        && !picker.tmux_detected();
+    let mut kitty_video = freedoom::KittyVideo::default();
+    let mut game = None;
+    let mut game_focused = false;
+    let mut game_expanded = false;
+    let mut game_warning = false;
+    let mut game_keyboard = freedoom::GameKeyboard::default();
+    let mut game_input: Option<freedoom::GameInput> = None;
+    let mut game_error: Option<String> = None;
+    let mut game_image: Option<ratatui_image::protocol::StatefulProtocol> = None;
+    let mut game_frame: Option<image::DynamicImage> = None;
+    let mut game_frame_dirty = false;
+    let mut game_image_area: Option<(Rect, bool)> = None;
+    if freedoom_enabled {
+        if !game_graphics_supported {
+            game_error = Some("This terminal does not report Kitty or Sixel graphics support. Try Kitty or foot with graphics enabled. Music playback remains available.".into());
+            game_warning = true;
+        } else {
+            match freedoom::Game::start() {
+                Ok(started) => { game = Some(started); game_focused = true; }
+                Err(error) => { game_error = Some(error.to_string()); game_warning = true; }
+            }
+        }
+    }
     let mut artwork_path: Option<PathBuf> = None;
     let mut artwork_album: Option<(String, String)> = None;
     let mut cover = None;
     let mut online = artwork::online_enabled();
-    let mut art_job = None::<(
-        (String, String),
-        std::sync::mpsc::Receiver<Result<Option<image::DynamicImage>, ()>>,
-    )>;
-    let mut failures = 0u32;
-    let mut cooldown = std::time::Instant::now();
-    let mut retry_after = std::collections::HashMap::<(String, String), std::time::Instant>::new();
+    let artwork_client = std::sync::Arc::new(artwork::ArtworkClient::new());
+    let mut art_jobs = std::collections::HashMap::<AlbumKey, std::sync::mpsc::Receiver<ArtResult>>::new();
+    let mut retry_after = std::collections::HashMap::<AlbumKey, ArtRetry>::new();
     let mut needs_online = false;
     let mut media_art_track: Option<PathBuf> = None;
     let mut media_art_url: Option<String> = None;
@@ -695,8 +895,10 @@ fn run(
     let mut app = App::new();
     let mut theme_index = themes::load();
     let mut show_themes = false;
+    let mut show_eq = false;
+    let mut eq_selected = 0;
     let mut pending_import: Option<PathBuf> = None;
-    let mut pending_delete: Option<(PathBuf, fs::Metadata, usize, usize)> = None;
+    let mut pending_delete: Option<(PathBuf, fs::Metadata, importer::ImportResult)> = None;
     let mut import_job = None::<(
         PathBuf,
         Option<fs::Metadata>,
@@ -713,6 +915,8 @@ fn run(
 
     let mut audio =
         player::AudioPlayer::new().map_err(|error| io::Error::other(error.to_string()))?;
+
+    let mut eq_settings = audio.eq_settings();
 
     macro_rules! refresh_library {
         () => {{
@@ -833,22 +1037,17 @@ fn run(
                     Ok(result) => {
                         let n = result.imported;
                         let duplicates = result.duplicates;
-                        if n + duplicates > 0 && result.retained_entries == 0 {
+                        let extras = result.preserved_entries;
+                        let retained = result.retained_entries;
+                        if result.has_processed_audio() {
                             if let Some(meta) = original.filter(|m| m.is_file()) {
-                                pending_delete = Some((path.clone(), meta, n, duplicates));
+                                pending_delete = Some((path.clone(), meta, result));
                             }
                         }
                         if n > 0 {
                             refresh_library!();
                         }
-                        format!(
-                            "Imported {n}; skipped {duplicates} duplicates.{}",
-                            if result.retained_entries > 0 {
-                                " Original retained: archive contains other files."
-                            } else {
-                                ""
-                            }
-                        )
+                        format!("Imported {n}; skipped {duplicates} duplicates; preserved {extras} extras; {retained} unprocessed.")
                     }
                     Err(e) => format!("Import error: {e}"),
                 };
@@ -861,6 +1060,9 @@ fn run(
             && pending_delete.is_none()
             && manager.is_none()
             && !show_themes
+            && !show_eq
+            && !game_focused
+            && !game_warning
             && !app.show_help
             && app.naming_playlist.is_none()
             && app.pending_playlist_action.is_none()
@@ -993,67 +1195,141 @@ fn run(
             artwork_album = album_key;
             artwork_path = track_path.clone();
         }
-        if let Some((key, rx)) = &art_job {
-            let result = match rx.try_recv() {
-                Ok(result) => Some(result),
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(Err(())),
+        // An album is submitted at most once at a time. A second worker lets
+        // a newly selected album use MusicBrainz while the previous one waits
+        // for the archive, without creating an unbounded request queue.
+        let completed: Vec<_> = art_jobs.iter().filter_map(|(key, rx)| {
+            match rx.try_recv() {
+                Ok(result) => Some((key.clone(), result)),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) =>
+                    Some((key.clone(), Err(artwork::FetchError::Transient))),
                 Err(std::sync::mpsc::TryRecvError::Empty) => None,
-            };
-            if let Some(result) = result {
-                if online {
-                    let now = std::time::Instant::now();
-                    if result.is_err() {
-                        failures = failures.saturating_add(1);
-                        cooldown = now + Duration::from_secs(30 * (1u64 << failures.min(5)));
-                        artwork::diagnostic(&format!(
-                            "Failure {failures}; retry in {}s",
-                            cooldown.duration_since(now).as_secs()
-                        ));
-                    } else {
-                        failures = 0;
-                        cooldown = now;
-                        retry_after.insert(key.clone(), now + Duration::from_secs(3600));
-                    }
-                    if needs_online
-                        && song.is_some_and(|s| (&s.artist, &s.album) == (&key.0, &key.1))
-                    {
-                        if let Ok(Some(img)) = result {
-                            cover = Some(picker.new_resize_protocol(img));
-                            needs_online = false;
-                            media_art_refresh = true;
-                        }
+            }
+        }).collect();
+        for (key, result) in completed {
+            art_jobs.remove(&key);
+            if !online {
+                continue;
+            }
+            let now = std::time::Instant::now();
+            match result {
+                Ok(Some(img)) => {
+                    retry_after.remove(&key);
+                    if needs_online && artwork_album.as_ref() == Some(&key) {
+                        cover = Some(picker.new_resize_protocol(img));
+                        needs_online = false;
+                        media_art_refresh = true;
                     }
                 }
-                art_job = None;
+                Ok(None) => {
+                    retry_after.insert(key, ArtRetry::missing(now));
+                }
+                Err(error) => {
+                    let retry = ArtRetry::after_error(retry_after.get(&key), error, now);
+                    artwork::diagnostic(&format!("Album retry in {}s", retry.until.saturating_duration_since(now).as_secs()));
+                    retry_after.insert(key, retry);
+                }
             }
         }
-        let art_error = online && needs_online && std::time::Instant::now() < cooldown;
-        if online && needs_online && art_job.is_none() {
-            if let Some(s) = song {
-                let key = (s.artist.clone(), s.album.clone());
-                if let Some(img) = artwork::cached(&s.artist, &s.album) {
-                    cover = Some(picker.new_resize_protocol(img));
-                    needs_online = false;
-                    media_art_refresh = true;
-                } else if retry_after
-                    .get(&key)
-                    .is_none_or(|until| std::time::Instant::now() >= *until)
-                    && std::time::Instant::now() >= cooldown
+        if online && needs_online && art_jobs.len() < 2 {
+            if let (Some(s), Some(key)) = (song, artwork_album.as_ref()) {
+                if !art_jobs.contains_key(key) && retry_after.get(key)
+                    .is_none_or(|retry| std::time::Instant::now() >= retry.until)
                 {
                     let (tx, rx) = std::sync::mpsc::channel();
-                    art_job = Some((key.clone(), rx));
+                    art_jobs.insert(key.clone(), rx);
+                    let client = artwork_client.clone();
+                    let artist = s.artist.clone();
+                    let album = s.album.clone();
                     std::thread::spawn(move || {
-                        let result = artwork::fetch(&key.0, &key.1);
-                        std::thread::sleep(std::time::Duration::from_millis(1100));
-                        let _ = tx.send(result);
+                        let _ = tx.send(client.fetch(&artist, &album));
                     });
                 }
             }
         }
+        let art_status = if !online {
+            "OFF".to_string()
+        } else if !needs_online {
+            "ON".to_string()
+        } else if let Some(key) = artwork_album.as_ref() {
+            let retry = retry_after.get(key);
+            let attempt = retry.map_or(1, |r| r.failures.saturating_add(1));
+            if art_jobs.contains_key(key) {
+                format!("ON · attempt {attempt} · searching")
+            } else if let Some(retry) = retry.filter(|r| r.until > std::time::Instant::now()) {
+                let seconds = retry.until.saturating_duration_since(std::time::Instant::now()).as_secs().saturating_add(1);
+                match retry.kind {
+                    ArtRetryKind::Transient => format!("ON · attempt {attempt} · in {seconds}s"),
+                    ArtRetryKind::Provider => format!("ON · provider busy · retry in {seconds}s"),
+                    ArtRetryKind::Missing => "ON · no cover found".to_string(),
+                }
+            } else {
+                "ON · queued".to_string()
+            }
+        } else {
+            "ON".to_string()
+        };
+        if let Some(action) = game_input.as_ref().and_then(|input| input.action()) {
+            match action {
+                freedoom::GameAction::ToggleSize => game_expanded = !game_expanded,
+                freedoom::GameAction::Music => {
+                    game_input = None;
+                    game_focused = false;
+                }
+                freedoom::GameAction::Close => {
+                    game_input = None;
+                    game_focused = false;
+                    game_expanded = false;
+                    game = None;
+                    game_image = None;
+                    game_frame = None;
+                    game_image_area = None;
+                }
+            }
+        }
+        if game.as_ref().is_some_and(|g| g.ended()) {
+            game_input = None;
+            game = None;
+            game_image = None;
+            game_frame = None;
+            game_image_area = None;
+            game_focused = false;
+            game_expanded = false;
+            game_error = Some("Freedoom stopped (engine exited)".to_string());
+        }
+        if let Some(img) = game.as_ref().and_then(|g| g.frame()) {
+            // Correct the original 320x200 pixel aspect ratio to 4:3.
+            let img = if img.width() * 5 == img.height() * 8 {
+                image::imageops::resize(&img, img.width(), img.height() * 6 / 5, image::imageops::FilterType::Nearest)
+            } else { img };
+            game_frame = Some(image::DynamicImage::ImageRgb8(img));
+            game_frame_dirty = true;
+        }
+        let game_controls = game.is_some() && game_focused
+            && pending_import.is_none() && pending_delete.is_none()
+            && manager.is_none() && !show_themes && !show_eq && !app.show_help
+            && app.naming_playlist.is_none() && app.pending_playlist_action.is_none();
+        if !game_controls {
+            game_input = None;
+        }
+        if game_keyboard.set_active(game_controls) {
+            if let Some(game) = game.as_ref() { game.clear_keys(); }
+        }
+        if game_controls && game_input.is_none() {
+            if let Some(game) = game.as_ref() {
+                game_input = Some(game.start_input(game_keyboard.enhanced()));
+            }
+        }
         let theme = themes::THEMES[theme_index];
+        let mut kitty_video_area = None;
         terminal.draw(|frame| {
-            if theme.name == "Audrune" {
-                frame.render_widget(Block::default().style(Style::default().bg(ratatui::style::Color::Rgb(11, 11, 13))), frame.area());
+            let background = match theme.name {
+                "Audrune" => Some(ratatui::style::Color::Rgb(11, 11, 13)),
+                "GOSTARS" => Some(ratatui::style::Color::Rgb(0, 0, 0)),
+                _ => None,
+            };
+            if let Some(background) = background {
+                frame.render_widget(Block::default().style(Style::default().bg(background)), frame.area());
             }
             let sections = Layout::default()
                 .direction(Direction::Vertical)
@@ -1079,19 +1355,8 @@ fn run(
 
             frame.render_widget(header, sections[0]);
 
-            // Stack panels on narrow terminals; keep side-by-side on wide ones.
-            let stacked = sections[1].width < 110;
-            let columns = if stacked {
-                Layout::default()
-                    .direction(Direction::Vertical)
-                    .constraints([Constraint::Percentage(35), Constraint::Percentage(65)])
-                    .split(sections[1])
-            } else {
-                Layout::default()
-                    .direction(Direction::Horizontal)
-                    .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
-                    .split(sections[1])
-            };
+            let expanded_game = game.is_some() && game_expanded;
+            let (library_area, player_area) = library_player_areas(sections[1], expanded_game);
 
             // Library list.
             let items: Vec<ListItem> = entries
@@ -1122,18 +1387,40 @@ fn run(
             let mut list_state =
                 ListState::default().with_selected((!entries.is_empty()).then_some(app.selected));
 
-            frame.render_stateful_widget(list, columns[0], &mut list_state);
+            frame.render_stateful_widget(list, library_area, &mut list_state);
 
             // Player information.
             let album_count: usize = music.values().map(|albums| albums.len()).sum();
 
             let playing = app.now_playing.as_deref().unwrap_or("Nothing playing");
-            let visualizer_levels = audio.visualizer_bars(48);
 
             let player_sections = Layout::default()
                 .direction(Direction::Vertical)
                 .constraints([Constraint::Min(8), Constraint::Length(3)])
-                .split(columns[1]);
+                .split(player_area);
+
+            let area = player_sections[0];
+            let show_cover = (cover.is_some() || game.is_some())
+                && area.width >= 48
+                && area.height >= 12
+                && !game_warning
+                && !app.show_help
+                && !show_themes
+                && !show_eq
+                && manager.is_none()
+                && pending_import.is_none()
+                && pending_delete.is_none()
+                && app.naming_playlist.is_none()
+                && app.pending_playlist_action.is_none();
+            let (details_area, artwork_area) = player_panel_areas(area, show_cover, expanded_game);
+            let details_block = Block::default()
+                .title(" AUDRUNE PLAYER ")
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(theme.border));
+            let visualizer_levels = fit_spectrum(
+                &audio.visualizer_bars(SPECTRUM_BANDS),
+                details_block.inner(details_area).width,
+            );
 
             // Prioritize the title when vertical space is limited. Wrapped titles
             // need room; statistics are secondary and can disappear on short screens.
@@ -1142,11 +1429,19 @@ fn run(
                 app.repeat_mode.label(),
                 app.shuffle_mode.label(),
                 playback_status,
-                if !online { "OFF".to_string() } else if !needs_online { "ON".to_string() } else if art_job.is_some() { format!("ON · attempt {} · searching", failures.saturating_add(1)) } else if art_error { format!("ON · attempt {} · in {}s", failures.saturating_add(1), cooldown.saturating_duration_since(std::time::Instant::now()).as_secs().saturating_add(1)) } else { "ON · no cover found".to_string() },
+                art_status,
                 playing,
             );
 
             let mut info_lines: Vec<Line> = info.lines().map(Line::from).collect();
+            if let Some(error) = &game_error {
+                info_lines.insert(2, Line::from(format!("Freedoom: {error}")));
+            } else if game.is_some() && !show_cover {
+                info_lines.insert(2, Line::from("Freedoom: F11 enlarge · Tab music"));
+            } else if game_controls && !game_keyboard.enhanced() {
+                info_lines.insert(2, Line::from("Freedoom: limited keyboard support (try Kitty or foot)"));
+            }
+
             // Four-row vertical bars make the visualizer read like a real spectrum,
             // while retaining the active theme's accent palette.
             for row in (0..4).rev() {
@@ -1162,6 +1457,7 @@ fn run(
                 }).collect::<Vec<_>>();
                 info_lines.push(Line::from(spectrum_spans));
             }
+
             info_lines.push(Line::from(""));
             info_lines.push(Line::from(format!("QUEUE: {} track(s)", app.queue.len())));
             for (index, queued) in app.queue.iter().take(3).enumerate() {
@@ -1188,37 +1484,70 @@ fn run(
             let details = Paragraph::new(Text::from(info_lines))
                 .wrap(ratatui::widgets::Wrap { trim: false })
                 .style(Style::default().fg(theme.text))
-                .block(
-                    Block::default()
-                        .title(" AUDRUNE PLAYER ")
-                        .borders(Borders::ALL)
-                        .border_style(Style::default().fg(theme.border)),
-                );
+                .block(details_block);
+            frame.render_widget(details, details_area);
 
-            let area = player_sections[0];
-            if let Some(cover) = cover.as_mut().filter(|_| {
-                area.width >= 48
-                    && area.height >= 12
-                    && !app.show_help
-                    && !show_themes
-                    && manager.is_none()
-                    && pending_import.is_none()
-                    && pending_delete.is_none()
-                    && app.naming_playlist.is_none()
-                    && app.pending_playlist_action.is_none()
-            }) {
-                let panels =
-                    Layout::horizontal([Constraint::Min(24), Constraint::Length(24)]).split(area);
-                frame.render_widget(details, panels[0]);
+            if let Some(artwork_area) = artwork_area {
                 let border = Block::default()
-                    .title(" COVER ")
+                    .title(if game.is_some() {
+                        if game_expanded { " FREEDOOM · F11 SHRINK " } else if game_focused { " FREEDOOM · F11 ENLARGE " } else { " FREEDOOM · TAB " }
+                    } else { " COVER " })
                     .borders(Borders::ALL)
-                    .border_style(Style::default().fg(theme.border));
-                let inner = border.inner(panels[1]);
-                frame.render_widget(border, panels[1]);
-                frame.render_stateful_widget(ratatui_image::StatefulImage::default(), inner, cover);
-            } else {
-                frame.render_widget(details, area);
+                    .border_style(Style::default().fg(if game_focused { theme.accent } else { theme.border }));
+                let inner = border.inner(artwork_area);
+                frame.render_widget(border, artwork_area);
+                if game.is_some() {
+                    if native_kitty_video {
+                        if let Some(source) = &game_frame {
+                            let resize = if game_expanded { ratatui_image::Resize::Scale(None) } else { ratatui_image::Resize::Fit(None) };
+                            let size = resize.size_for(source, picker.font_size(), inner.into());
+                            if size.width > 0 && size.height > 0 {
+                                kitty_video_area = Some(Rect::new(
+                                    inner.x + inner.width.saturating_sub(size.width) / 2,
+                                    inner.y + inner.height.saturating_sub(size.height) / 2,
+                                    size.width, size.height,
+                                ));
+                            }
+                        } else {
+                            frame.render_widget(Paragraph::new("Starting Freedoom…").style(Style::default().fg(theme.text)), inner);
+                        }
+                    } else {
+                    let geometry_changed = game_image_area != Some((inner, game_expanded));
+                    let resize = if game_expanded { ratatui_image::Resize::Scale(None) } else { ratatui_image::Resize::Fit(None) };
+                    if let Some(source) = &game_frame {
+                        if geometry_changed || game_frame_dirty || game_image.is_none() {
+                            // Kitty virtual placements cache their dimensions. Reuse an ID only
+                            // for video frames with the same geometry; a pane resize needs a
+                            // fresh placement so subsequent rows are not clipped or skipped.
+                            game_image = Some(if geometry_changed {
+                                picker.new_resize_protocol(source.clone())
+                            } else if let Some(previous) = game_image.take() {
+                                ratatui_image::protocol::StatefulProtocol::new(
+                                    source.clone(), picker.font_size(), Some(image::Rgba([0,0,0,255])),
+                                    previous.protocol_type_owned(),
+                                )
+                            } else {
+                                picker.new_resize_protocol(source.clone())
+                            });
+                            game_frame_dirty = false;
+                            game_image_area = Some((inner, game_expanded));
+                        }
+                    }
+                    if let Some(image) = &mut game_image {
+                        if geometry_changed && std::env::var_os("AUDRUNE_GAME_DEBUG").is_some() {
+                            eprintln!("[freedoom display] pane={:?}, image={:?}, font={:?}, expanded={game_expanded}", inner, image.size_for(resize.clone(), inner.into()), picker.font_size());
+                        }
+                        frame.render_stateful_widget(ratatui_image::StatefulImage::default().resize(resize), inner, image);
+                        if let Some(Err(error)) = image.last_encoding_result() {
+                            eprintln!("[freedoom display] encode failed: {error}");
+                        }
+                    } else {
+                        frame.render_widget(Paragraph::new("Starting Freedoom…").style(Style::default().fg(theme.text)), inner);
+                    }
+                    }
+                } else if let Some(cover) = cover.as_mut() {
+                    frame.render_stateful_widget(ratatui_image::StatefulImage::default(), inner, cover);
+                }
             }
 
             // Live progress bar.
@@ -1239,12 +1568,18 @@ fn run(
             // Choose text that fits the actual available inner width.
             let footer_width = sections[2].width.saturating_sub(2) as usize;
             let footer_options = [
-                " ↑↓ Browse  Enter Play  X Random  A Queue  N Next  U Shuffle  T Repeat  ? Help ",
-                " Enter Play  X Random  U Shuffle  ? Help ",
+                " ↑↓ Browse  Enter Play  X Random  A Queue  N Next  U Shuffle  T Repeat  Shift+E EQ  ? Help ",
+                " Enter Play  X Random  Shift+E EQ  ? Help ",
                 " X Random  ? Help ",
                 " ? Help ",
                 "?",
             ];
+            let game_options = if game_focused {
+                [ " WASD Move  ←→ Turn  Space Fire  E Use  M Menu  [ ] Weapon  F11 Size  Tab Music  F12 Close ", " WASD Move  ←→ Turn  Space Fire  E Use  M Menu  [ ] Weapon  F11 Size  Tab  F12 ", " M Menu  [ ] Weapon  F11 Size  Tab Music  F12 Close ", " M Menu  [ ] Weapon  F12 " ]
+            } else {
+                [ " ↑↓ Browse  Enter Play  Space Pause  F11 Size  Tab Game  Shift+D Close ", " F11 Size  Tab Game  Shift+D Close ", " Tab Game  Shift+D Close ", " Tab " ]
+            };
+            let footer_options: &[&str] = if game.is_some() { &game_options } else { &footer_options };
             let footer_text = footer_options
                 .iter()
                 .find(|text| text.chars().count() <= footer_width)
@@ -1308,10 +1643,10 @@ fn run(
                 frame.render_widget(prompt, popup);
             }
 
-            if let Some((path, _, imported, duplicates)) = &pending_delete {
+            if let Some((path, _, result)) = &pending_delete {
                 let a = frame.area();
                 let w = a.width.min(76);
-                let h = a.height.min(9);
+                let h = a.height.min(12);
                 let area = ratatui::layout::Rect {
                     x: a.x + (a.width - w) / 2,
                     y: a.y + (a.height - h) / 2,
@@ -1319,13 +1654,16 @@ fn run(
                     height: h,
                 };
                 frame.render_widget(Clear, area);
+                let warning = if result.retained_entries > 0 {
+                    format!("WARNING: {} entries were not imported and will be lost if you delete the original. Keep it to preserve them.\n", result.retained_entries)
+                } else {
+                    String::new()
+                };
                 let message = format!(
-                    "Imported: {imported} | Duplicates skipped: {duplicates}
-Delete original download?
-{}
-
-Y: permanently delete | N / Esc: keep",
-                    path.display()
+                    "Imported: {} | Duplicates: {} | Extras preserved: {}\n{}\nDelete original download?\n{}\nY: permanently delete | N / Enter / Esc: keep",
+                    result.imported, result.duplicates, result.preserved_entries,
+                    path.file_name().unwrap_or(path.as_os_str()).to_string_lossy(),
+                    warning
                 );
                 frame.render_widget(
                     Paragraph::new(message)
@@ -1407,13 +1745,16 @@ Y: import | N: skip session | I: ignore forever",
                 let mut state = ListState::default().with_selected(Some(theme_index));
                 frame.render_stateful_widget(list, popup, &mut state);
             }
+            if show_eq {
+                equalizer::draw(frame, theme, eq_settings, eq_selected);
+            }
             if app.show_help {
                 let area = frame.area();
                 let popup = ratatui::layout::Rect {
                     x: area.x + area.width.saturating_sub(66) / 2,
-                    y: area.y + area.height.saturating_sub(28) / 2,
+                    y: area.y + area.height.saturating_sub(29) / 2,
                     width: area.width.min(66),
-                    height: area.height.min(28),
+                    height: area.height.min(29),
                 };
                 frame.render_widget(Clear, popup);
                 let help = Paragraph::new(concat!(
@@ -1440,6 +1781,7 @@ Y: import | N: skip session | I: ignore forever",
 ",
                     "B             Browse themes
 ",
+                    "Shift+E       Equalizer\n",
                     "Shift+O       Toggle art discovery\n",
                     "Shift+K       Clear downloaded artwork cache\n",
                     "Q             Quit AUDRUNE\n",
@@ -1455,15 +1797,59 @@ Y: import | N: skip session | I: ignore forever",
                 );
                 frame.render_widget(help, popup);
             }
+            if game_warning {
+                let a = frame.area();
+                let w = a.width.min(64);
+                let h = a.height.min(10);
+                let popup = Rect::new(a.x + (a.width - w)/2, a.y + (a.height - h)/2, w, h);
+                frame.render_widget(Clear, popup);
+                let message = format!("{}\n\nEnter / Esc: continue to music", game_error.as_deref().unwrap_or("Freedoom unavailable."));
+                frame.render_widget(
+                    Paragraph::new(message)
+                        .wrap(ratatui::widgets::Wrap { trim: true })
+                        .style(Style::default().fg(theme.text))
+                        .block(Block::default().title(" FREEDOOM UNAVAILABLE ").borders(Borders::ALL).border_style(Style::default().fg(theme.accent))),
+                    popup,
+                );
+            }
         })?;
 
-        // Redraw every 100 milliseconds.
+        // Draw native Kitty video only after the TUI has painted its borders.
+        // A real placement does not need per-cell Unicode image placeholders.
+        if native_kitty_video {
+            if let Some((area, rgb)) = kitty_video_area.zip(game_frame.as_ref().and_then(|frame| frame.as_rgb8())) {
+                kitty_video.show(rgb, area, game_frame_dirty)?;
+                game_frame_dirty = false;
+            } else {
+                kitty_video.clear()?;
+            }
+        }
+
+        // The dedicated game input thread owns terminal reads while focused.
+        // The renderer can wait without delaying key dispatch to the core.
+        if game_input.is_some() {
+            std::thread::sleep(Duration::from_millis(16));
+            continue;
+        }
         if !event::poll(Duration::from_millis(33))? {
             continue;
         }
 
-        if let Event::Key(key) = event::read()? {
+        let event = event::read()?;
+        if matches!(event, Event::FocusLost) {
+            if let Some(game) = game.as_mut() { game.clear_keys(); }
+            continue;
+        }
+        if let Event::Key(key) = event {
             if key.kind != KeyEventKind::Press {
+                continue;
+            }
+
+            if game_warning {
+                if matches!(key.code, KeyCode::Enter | KeyCode::Esc) {
+                    game_warning = false;
+                    game_error = None;
+                }
                 continue;
             }
 
@@ -1567,7 +1953,7 @@ Y: import | N: skip session | I: ignore forever",
                 continue;
             }
 
-            if let Some((path, original, _, _)) = &pending_delete {
+            if let Some((path, original, _)) = &pending_delete {
                 match key.code {
                     KeyCode::Char('y') | KeyCode::Char('Y') => {
                         use std::os::unix::fs::MetadataExt;
@@ -1589,6 +1975,7 @@ Y: import | N: skip session | I: ignore forever",
                     }
                     KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc | KeyCode::Enter => {
                         pending_delete = None;
+                        app.status = "Original download kept.".into();
                     }
                     _ => {}
                 }
@@ -1636,6 +2023,19 @@ Y: import | N: skip session | I: ignore forever",
                 }
                 continue;
             }
+            if show_eq {
+                match equalizer::key(&mut eq_settings, &mut eq_selected, key.code) {
+                    equalizer::KeyAction::Close => show_eq = false,
+                    equalizer::KeyAction::Changed => {
+                        audio.set_eq(eq_settings);
+                        if let Err(e) = eq_settings.save() {
+                            app.status = format!("EQ settings not saved: {e}");
+                        }
+                    }
+                    equalizer::KeyAction::None => {}
+                }
+                continue;
+            }
             if show_themes {
                 match key.code {
                     KeyCode::Up | KeyCode::Char('k') => {
@@ -1670,14 +2070,34 @@ Y: import | N: skip session | I: ignore forever",
             match key.code {
                 KeyCode::Char('?') => app.show_help = true,
                 KeyCode::Char('b') => show_themes = true,
+                KeyCode::Char('E') => show_eq = true,
+                KeyCode::Tab if game.is_some() => game_focused = true,
+                KeyCode::F(11) | KeyCode::Char('+') if game.is_some() => game_expanded = !game_expanded,
+                KeyCode::Char('D') if freedoom_enabled => {
+                    game_error = None;
+                    if game.is_some() {
+                        game = None;
+                        game_image = None;
+                    game_frame = None;
+                    game_image_area = None;
+                        game_focused = false;
+                        game_expanded = false;
+                    } else if !game_graphics_supported {
+                        game_error = Some("This terminal does not report Kitty or Sixel graphics support. Try Kitty or foot with graphics enabled. Music playback remains available.".into());
+                        game_warning = true;
+                    } else {
+                        match freedoom::Game::start() {
+                            Ok(started) => { game = Some(started); game_focused = true; game_expanded = false; }
+                            Err(error) => { game_error = Some(error.to_string()); game_warning = true; }
+                        }
+                    }
+                },
                 KeyCode::Char('K') => {
-                    app.status = if online || art_job.is_some() {
+                    app.status = if online || !art_jobs.is_empty() {
                         "Disable art discovery and wait for downloads before clearing cache".into()
                     } else {
                         match artwork::clear_cache() {
                             Ok(n) => {
-                                failures = 0;
-                                cooldown = std::time::Instant::now();
                                 retry_after.clear();
                                 artwork_path = None;
                                 media_art_refresh = true;
@@ -1690,8 +2110,6 @@ Y: import | N: skip session | I: ignore forever",
                 KeyCode::Char('O') => match artwork::set_online(!online) {
                     Ok(()) => {
                         online = !online;
-                        failures = 0;
-                        cooldown = std::time::Instant::now();
                         retry_after.clear();
                         app.status = if online {
                             "Art discovery enabled (MusicBrainz / Cover Art Archive)".into()

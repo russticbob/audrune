@@ -15,7 +15,7 @@ case "$format" in
  deb)
   mkdir -p "$root/DEBIAN"
   printf 'Package: audrune\nVersion: %s~%s\nArchitecture: amd64\nMaintainer: Audrune contributors\nDepends: libasound2t64 | libasound2, libc6 (>= 2.39), libgcc-s1\nDescription: Terminal music player written in Rust\n' "$base" "$pre" > "$root/DEBIAN/control"
-  dpkg-deb --root-owner-group --build "$root" "$out/audrune_${base}~${pre}_amd64.deb"
+  dpkg-deb --root-owner-group --build "$root" "$out/audrune_${base}.${pre}_amd64.deb"
   dpkg -i "$out/"*.deb
   audrune --version
   dpkg -r audrune

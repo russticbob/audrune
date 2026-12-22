@@ -4,6 +4,23 @@ All notable changes to AUDRUNE will be documented in this file.
 
 AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta or release candidates.
 
+## [0.8.3-rc3] - 2026-12-22
+
+### Added
+- Live ten-band equalizer with eight presets, persistent gain and preamp settings, automatic headroom and a smooth peak guard.
+- GOSTARS theme in Victory Green, black and white (15 selectable themes).
+
+### Improved
+- Responsive spectrum layout that adapts to available player-panel width without wrapping.
+- Shared HTTP connections, independent provider request pacing, deduplicated artwork jobs and per-album retry state.
+- Shorter bounded retries for transient artwork failures and separate handling of provider throttling.
+- Preserve recognized bundled cover art and assignable extras from imported music ZIP archives, without overwriting distinct existing covers.
+- Offer a separate confirmation to delete processed downloads, with a warning when archive entries could not be imported.
+
+### Notes
+- Online artwork remains opt-in; alternate editions may supply a different cover.
+- Installation smoke tests target Arch Linux, Ubuntu 24.04 and Fedora 43 on x86-64. Broader desktop playback compatibility testing remains pending.
+
 ## [0.8.2-rc2] - 2026-12-14
 
 ### Added

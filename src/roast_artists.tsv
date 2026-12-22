@@ -1,0 +1,1114 @@
+# AUDRUNE offline artist roast catalog.
+# Ranked selection: first 1000 distinct artist names from https://kworb.net/spotify/artists.html (2026-12-22; Spotify all-time streams).
+# Rank 0 = supplemental artist, not part of the popularity ranking. Jabs are original; no lyrics.
+# rank<TAB>artist<TAB>jab
+1	Drake	You turned a sad text into a twelve-album subscription.
+2	Taylor Swift	Your breakup has a release schedule and alternate editions.
+3	Bad Bunny	Your errands now require stadium-scale reggaeton.
+4	The Weeknd	Your evening routine is apparently neon-lit emotional damage.
+5	Justin Bieber	Your inner teenager still has the aux cord.
+6	Ariana Grande	Your playlist needs a whistle-register altitude warning.
+7	Kanye West	Your listening sessions come with a creative-director commentary track.
+8	Travis Scott	You don't press play; you initiate an arena-sized beat drop.
+9	Eminem	Your vocabulary expands every time your breathing stops.
+10	Ed Sheeran	Your acoustic guitar has filed for overtime.
+11	Rihanna	Your playlist has a fashion week and a comeback countdown.
+12	Bruno Mars	Your grocery trip now has choreography and brass.
+13	Billie Eilish	Your headphones whisper louder than most people's speakers.
+14	Kendrick Lamar	Your casual listening requires a literary analysis.
+15	BTS	You have seven bias wreckers and one very organized playlist.
+16	J Balvin	You've turned every household chore into a reggaeton video.
+17	Post Malone	Your sad songs arrive wearing face tattoos and cowboy boots.
+18	Future	Your trap playlist has more ad-libs than sentences.
+19	Ozuna	Your dance floor has annexed the living room.
+20	Coldplay	Your emotional support object is a stadium full of wristbands.
+21	Juice WRLD	Your headphones have their own lucid-dream support group.
+22	Chris Brown	Your playlist thinks every kitchen needs an R&B dance break.
+23	David Guetta	Your alarm clock has a festival main stage.
+24	Lana Del Rey	Your morning coffee comes with cinematic melancholy.
+25	Nicki Minaj	Your playlist's alter ego has an alter ego.
+26	Anuel AA	Your aux cord is wearing double-A batteries.
+27	Dua Lipa	Even your washing machine is doing disco choreography.
+28	Daddy Yankee	Your playlist has been granted reggaeton citizenship.
+29	Rauw Alejandro	Your living room is permanently on the dance floor.
+30	Lil Wayne	Your punchlines now have punchlines.
+31	Imagine Dragons	You have trained your speakers to sound like a movie trailer.
+32	XXXTENTACION	Your feelings arrive in very short, very intense tracks.
+33	SZA	You've monetized overthinking as a listening habit.
+34	KAROL G	Your playlist has its own Bichota energy budget.
+35	Arijit Singh	Your morning commute now requires a Bollywood string section.
+36	21 Savage	Your playlist counts to twenty-one and immediately gets intense.
+37	Lady Gaga	Your poker face has an official costume budget.
+38	Maroon 5	Your playlist has been sponsored by wedding receptions.
+39	Lil Baby	Your streaming queue is growing faster than your to-do list.
+40	Beyoncé	Your living room has a choreography department.
+41	Feid	Your playlist wears a neon-green tracksuit to breakfast.
+42	Khalid	Your sad R&B is practically a second blanket.
+43	Maluma	Your houseplants are inexplicably feeling like Latin pop stars.
+44	Calvin Harris	You've installed a festival in your headphones.
+45	Linkin Park	Your inner teenage angst got a remaster.
+46	Peso Pluma	Your speakers came with corridos and a brass-section warranty.
+47	Myke Towers	Your commute has the energy of a Puerto Rican club.
+48	Disney	You have an entire orchestra to explain why you believe in magic.
+49	Shakira	Your hips have taken over the playlist management.
+50	Olivia Rodrigo	Your teenage diary now has a pop-punk score.
+51	Morgan Wallen	Your country playlist requires its own tailgate.
+52	J. Cole	Your rap playlist assigns reflective essays.
+53	Lil Uzi Vert	Your aux cord wears eccentric jewelry.
+54	Sia	You've got enough power ballads to charge a small city.
+55	Doja Cat	Your playlist has a very confident resident cat.
+56	Young Thug	Your ad-lib collection is now categorised as audio infrastructure.
+57	Pritam	Your day-to-day life has a Bollywood montage department.
+58	Fuerza Regida	Your driveway has its own regional Mexican festival.
+59	Harry Styles	Your playlist has a wardrobe rotation and perfect hair.
+60	Farruko	Your speakers have a standing reservation for dancing.
+61	Shawn Mendes	Your acoustic pop has a permanent seat at the coffee shop.
+62	Katy Perry	Your playlists feature enough fireworks to require a permit.
+63	Queen	Your house chores are now a four-part arena anthem.
+64	Sam Smith	Your feelings demand a cathedral-sized chorus.
+65	Adele	Your playlist has a divorce lawyer on speed dial.
+66	One Direction	Your inner teenage fan club never actually adjourned.
+67	Junior H	Your sad corridos have their own designated chair.
+68	Metro Boomin	Your beats have a separate producer credit for the doorbell.
+69	Arctic Monkeys	Your accent gets slightly more Sheffield with each album.
+70	Gunna	Your playlist's drip exceeds its storage requirements.
+71	Michael Jackson	You moonwalk to the fridge and call it exercise.
+72	Tyler, The Creator	Your playlist has its own color palette and design manifesto.
+73	Ty Dolla $ign	Even your shopping list has dollar signs and harmonies.
+74	Selena Gomez	Your breakup playlist has impeccable makeup.
+75	Pitbull	Your living room is legally classified as Miami.
+76	The Beatles	You can't let a playlist be without a little four-part history.
+77	Playboi Carti	Your speakers are fluent in ad-libs and expressive punctuation.
+78	Nicky Jam	Your playlist has enough reggaeton to outlast the party.
+79	Sabrina Carpenter	Your coffee order now comes with a witty pop chorus.
+80	Halsey	Your feelings are available in several shades of blue.
+81	Frank Ocean	Your playlist treats an album release like a rare astronomical event.
+82	Wiz Khalifa	Your aux cable is permanently parked in the chill zone.
+83	JAŸ-Z	Your playlist's business plan has a bridge and a chorus.
+84	Die drei ???	You have three question marks and somehow still no answers.
+85	A$AP Rocky	Your playlist owns more sunglasses than you.
+86	Miley Cyrus	Your playlist changed outfits halfway through the chorus.
+87	The Chainsmokers	Every house party is now a dramatic electronic breakup.
+88	Marshmello	Your speakers are wearing a marshmallow helmet for safety.
+89	Twenty One Pilots	Your playlist is basically a support group with drumsticks.
+90	Arcángel	Your aux cord has attained archangel status.
+91	Cardi B	Your playlist is confident enough to interrupt itself.
+92	Red Hot Chili Peppers	Your bass guitar owns a suspicious number of funky socks.
+93	Don Toliver	Your tracks have a perpetual late-night haze machine.
+94	Camila Cabello	Your playlist's Havana vacation never ended.
+95	Romeo Santos	Your heartbreak comes with an award-winning bachata dance floor.
+96	$uicideboy$	Your sad playlist has a surprisingly energetic subwoofer.
+97	OneRepublic	You're one republic away from making every song a motivational montage.
+98	Don Omar	Your car stereo is legally a reggaeton pressure cooker.
+99	Natanael Cano	Your playlist wears a cowboy hat with a trap beat.
+100	50 Cent	You paid fifty cents for a whole collection of confidence.
+101	Snoop Dogg	Your playlist is so laid-back it forgot to sit upright.
+102	Avicii	Even your morning alarm sounds like a festival finale.
+103	YoungBoy Never Broke Again	Your playlist has more hustle than your savings account.
+104	Mac Miller	Your relaxed listening has surprisingly complicated feelings.
+105	Zach Bryan	Your country songs sound like a journal with strings.
+106	Diplo	Your aux cord is a globe-trotting DJ with no passport.
+107	The Neighbourhood	Your playlist has the coolest neighbor on a very moody block.
+108	Tate McRae	Your headphones have learned the choreography.
+109	Henrique & Juliano	Your country duets are basically a group therapy session.
+110	DaBaby	Your playlist announces its own entrance.
+111	Sech	Your dance floor is waiting for a smooth Panamanian evening.
+112	Luke Combs	Your playlist makes a very persuasive case for a pickup truck.
+113	Elton John	Your piano rock has more fabulous glasses than notes.
+114	Kygo	Your headphones are permanently on a tropical vacation.
+115	Akon	Your playlist is convinced somebody needs to be on the dance floor.
+116	Quavo	Your group chat now has ad-libs.
+117	Kali Uchis	Your playlist is flirting with a vintage record collection.
+118	Metallica	Your shuffle button is trapped in 1986. The guitar is refusing a firmware update.
+119	Manuel Turizo	Your Latin pop is just smooth enough to make the queue jealous.
+120	Lil Peep	Your headphones wear black eyeliner and have complicated emotions.
+121	Justin Timberlake	Your pop playlist has hired a full-time falsetto.
+122	Sean Paul	Your dancehall playlist will not accept a seated listener.
+123	Trippie Redd	Your playlist changes hair color more often than tracks.
+124	Charlie Puth	Your ears know perfect pitch; your singing in the shower does not.
+125	Tiësto	Your DJ set has a recurring appointment at sunrise.
+126	Kodak Black	Your playlist has a very serious collection of street anthems.
+127	Tyga	Your aux cord just asked for another bass boost.
+128	Luis Miguel	Your guilty pleasure is a professionally dramatic romantic ballad.
+129	Jason Derulo	Your playlist says Jason Derulo before introducing itself.
+130	JHAYCO	Your queue is too smooth to stand in line.
+131	Daft Punk	Your robots have better dance moves than you.
+132	Carín León	Your playlist has a cowboy hat and a very emotional accordion.
+133	Bebe Rexha	Your pop hooks are too catchy to be left unattended.
+134	BLACKPINK	Your playlist dresses in black and pink for every occasion.
+135	Demi Lovato	Your emotional support is a powerful chorus with sparkles.
+136	Radiohead	Your playlist turned mild existential dread into a degree in unusual chord progressions.
+137	AC/DC	Your speakers have two settings: loud and AC/DC.
+138	Shreya Ghoshal	Your soundtrack brings an entire vocal orchestra to the grocery store.
+139	Fleetwood Mac	Your playlist is a breakup conducted by professional harmonizers.
+140	USHER	Your headphones are practicing smooth choreography.
+141	A.R. Rahman	Your commute has the production budget of an epic film.
+142	Ellie Goulding	Your pop playlist is quite literally glowing.
+143	Daniel Caesar	Your heartbreak sounds suspiciously luxurious.
+144	A Boogie Wit da Hoodie	Your hoodie has a dedicated audio section.
+145	Britney Spears	Your playlist still thinks it's 1999, and honestly it looks great.
+146	Hozier	Your forest walks now require a choir and dramatic lighting.
+147	Alan Walker	Your playlist is looking for the next level in a video game.
+148	Flo Rida	Your Florida playlist has become a full-time party planner.
+149	Nirvana	Your garage is now a flannel-based cultural institution.
+150	P!nk	Your queue has an exclamation point in its stage name.
+151	Sebastian Yatra	Your Latin ballads make even dishwashing feel romantic.
+152	Black Eyed Peas	Your peas come with an inexplicably enormous dance break.
+153	Tory Lanez	Your playlist has a late-night R&B appointment.
+154	Anirudh Ravichander	Your favorite soundtrack arrives with stadium-level energy.
+155	James Arthur	Your ballads need a designated tissue drawer.
+156	Big Sean	Your playlist is audibly making a grand entrance.
+157	Anitta	Your party playlist went to Brazil and forgot to come home.
+158	Pharrell Williams	Your happiness has an unusually large hat.
+159	Swae Lee	Your hooks have a falsetto of their own.
+160	DJ Snake	Your playlist is shedding its skin on the dance floor.
+161	Pop Smoke	Your speakers have a drill beat and very dramatic confidence.
+162	Gucci Mane	Your playlist comes with more swagger than a winter coat.
+163	Tame Impala	You have turned a mild psychedelic afternoon into a lifestyle.
+164	Green Day	Your punk rebellion has a calendar reminder.
+165	Tito Double P	Your playlist is doing twice the work of a regular P.
+166	The Kid LAROI	Your queue has a teenage heart and stadium ambitions.
+167	Stray Kids	Your playlists come with choreography, intensity and no straight paths.
+168	Marília Mendonça	Your Brazilian country ballads have an entire heartbreak committee.
+169	Bizarrap	Your playlist lives for numbered studio sessions.
+170	Lil Durk	Your listening queue has a drill beat and a detective-board aesthetic.
+171	Ne-Yo	Your affection sounds like a perfectly timed R&B harmony.
+172	Noah Kahan	Your folk playlist escaped to Vermont and never came back.
+173	Migos	Your aux cord has a group ad-lib policy.
+174	Duki	Your rap playlist has booked a permanent session in Buenos Aires.
+175	Quevedo	Your playlist is too catchy to qualify as casual listening.
+176	PARTYNEXTDOOR	Your speakers have a guest list and a midnight curfew.
+177	Kid Cudi	Your hums have become a full musical instrument.
+178	Charli xcx	Your playlist is having a brat summer in December.
+179	Justin Quiles	Your Latin pop goes out dancing without asking permission.
+180	Polo G	Your playlist is a heartfelt diary with a heavy beat.
+181	Grupo Frontera	Your border-crossing playlist brought an accordion.
+182	Zara Larsson	Your dance-pop choruses are brighter than your monitor.
+183	Joji	Your sad playlists came with an internet-meme backstory.
+184	ROSALÍA	Your playlist can turn a handclap into an international event.
+185	Bob Marley & The Wailers	Your reggae playlist thinks every Sunday should be a Saturday.
+186	Morat	Your acoustic pop could make a group singalong out of a receipt.
+187	G-Eazy	Your playlist wears a leather jacket to the coffee shop.
+188	Jorge & Mateus	Your Brazilian country playlist has two extra heartbreak specialists.
+189	Gorillaz	Your playlist's fictional band members have more social lives than you.
+190	Fall Out Boy	Your inner emo never stopped writing long song titles.
+191	Jul	Your playlist has a permanent seat in Marseille.
+192	Panic! At The Disco	Your playlist has mistaken an exclamation point for a theatrical license.
+193	Offset	Your queue is never quite on-set.
+194	Lenny Tavárez	Your Latin dance floor has acquired a velvet jacket.
+195	2Pac	Your playlist insists on putting two in front of every legend.
+196	Mariah Carey	Your December playlist is already charging rent for that high note.
+197	Bryson Tiller	Your R&B needs a dedicated midnight mood-lighting switch.
+198	Camilo	Your pop playlist has a mustache and an adorable dance break.
+199	Guns N' Roses	Your air guitar thinks every road trip needs a solo.
+200	Cigarettes After Sex	Your bedroom playlist has acquired its own fog machine.
+201	Lewis Capaldi	Your breakup playlist could power a small Scottish village.
+202	Rels B	Your initials are alphabetically approved for a late-night chill session.
+203	Brent Faiyaz	Your R&B wears a designer robe and avoids early mornings.
+204	MC Ryan SP	Your baile funk playlist has no concept of a quiet evening.
+205	2 Chainz	Your playlist needed two chains to stay on the aux cord.
+206	NF	Your gym playlist doubles as a therapy appointment.
+207	Banda MS de Sergio Lizárraga	Your speakers have a brass section and a broken-heart specialist.
+208	Wisin & Yandel	Your playlist has two reggaeton captains and no designated driver.
+209	Pink Floyd	Your 45-minute album requires a planetarium, a philosophy degree and a very comfortable chair.
+210	Ñengo Flow	Your playlist has enough flow to keep the sink running.
+211	Christian Nodal	Your mariachi playlist has a dedicated dramatic-pause button.
+212	Miguel	Your slow jams don't believe in personal space.
+213	Roddy Ricch	Your playlist has been in the box so long it pays rent.
+214	Mora	Your queue is sweet enough to need a dental plan.
+215	ABBA	Your kitchen is secretly a Swedish disco.
+216	System Of A Down	Your music player has been ordered to choose the chop suey setting.
+217	Dr. Dre	Your sound system has acquired a medical degree in beats.
+218	Martin Garrix	Your entire commute is a Dutch festival drop.
+219	Childish Gambino	Your playlist contains enough plot twists to justify a study guide.
+220	Luis R Conriquez	Your country corridos have more horsepower than your car.
+221	mgk	Your playlist has switched genres faster than your desktop theme.
+222	Wisin	Your playlist is playing reggaeton solo but still expects a duet.
+223	Yandel	Your dance playlist left Wisin's place and never stopped moving.
+224	Megan Thee Stallion	Your speakers are practicing the most confident choreography imaginable.
+225	Major Lazer	Your party playlist needs its own laser safety inspector.
+226	Zion & Lennox	Your Latin rhythms have two managers and one dance floor.
+227	John Mayer	Your guitar has a crush on the perfect tone.
+228	Enrique Iglesias	Your playlist remains romantic even when taking out the trash.
+229	Michael Bublé	Your festive playlist refuses to acknowledge the other eleven months.
+230	Amitabh Bhattacharya	Your soundtrack has a lyricist who turns errands into movie scenes.
+231	Frank Sinatra	Your playlist is wearing a tuxedo to the laundromat.
+232	5 Seconds of Summer	Your summer playlist is five seconds long and somehow never ends.
+233	Grupo Firme	Your house keys have been replaced by a banda brass section.
+234	Bryant Myers	Your playlist has a bass line with its own VIP entrance.
+235	TWICE	Your K-pop playlist cannot pick one favorite, let alone two.
+236	Lil Nas X	Your country-rap playlist broke the genre menu.
+237	Jack Harlow	Your playlist is smoother than your Kentucky derby outfit.
+238	Becky G	Your dance floor has acquired a very effective Latin-pop ambassador.
+239	Irshad Kamil	Your movie soundtrack has a lyric sheet thicker than the script.
+240	The Rolling Stones	Your air guitar has more mileage than the Rolling Stones.
+241	Lil Yachty	Your playlist's yacht is apparently the size of a bass boat.
+242	ZAYN	Your pop playlist is too cool to use more than four lamps.
+243	Macklemore	Your playlist gets dressed at the thrift shop and owns it.
+244	Logic	Your songs have enough wordplay to require a calculator.
+245	Ava Max	Your playlist hit the maximum setting for dramatic pop.
+246	Madonna	Your pop playlist has reinvented itself more often than your desktop.
+247	Alicia Keys	Your keyboard has enough keys for one more soulful ballad.
+248	Anne-Marie	Your pop soundtrack is the friend who narrates every relationship.
+249	Kesha	Your playlist is covered in glitter and questionable party confetti.
+250	Eladio Carrion	Your Latin trap makes even your grocery list feel expensive.
+251	Cris MJ	Your dance playlist comes with a Chilean club wristband.
+252	Gusttavo Lima	Your Brazilian country playlist has its own arena and cowboy hat.
+253	Chris Stapleton	Your country-soul playlist is strong enough to sing without a microphone.
+254	Tainy	Your reggaeton queue has the fanciest studio behind it.
+255	Paramore	Your inner emo grew up but kept the eyeliner.
+256	Lauv	Your feelings have been assigned an extra vowel.
+257	Reik	Your pop ballads have mastered the art of the dramatic trio.
+258	Lil Tecca	Your playlist is too young to have that much bass.
+259	Robin Schulz	Your house playlist has an official German beach holiday.
+260	Lorde	Your indie-pop playlist is reigning over a very moody imaginary kingdom.
+261	Melanie Martinez	Your playlist has a dollhouse and a surprisingly complicated floor plan.
+262	Meghan Trainor	Your pop chorus is perkier than your morning alarm.
+263	Elvis Presley	Your playlist is permanently wearing blue suede shoes.
+264	Oasis	Your speakers have reconciled two brothers more times than they should.
+265	Ninho	Your French rap playlist has a nocturnal cityscape attached.
+266	Beéle	Your tropical playlist forgot that winter even exists.
+267	Rick Ross	Your playlist's luxury-car references exceed your actual car budget.
+268	Neton Vega	Your corridos have rented the driver's seat.
+269	John Legend	Your romantic playlist has a piano and a lifetime achievement award.
+270	Troye Sivan	Your pop playlist is auditioning to be the soundtrack to a neon night.
+271	Zedd	Your dance playlist comes with a precision-engineered drop.
+272	Creedence Clearwater Revival	Your swamp-rock playlist wants to know who left the porch lights on.
+273	Jung Kook	Your K-pop playlist is working seven days a week.
+274	French Montana	Your playlist took a vacation to Montana without leaving New York.
+275	Lil Tjay	Your emotional rap is filing a detailed report.
+276	T-Pain	Your autotune has become a lead vocalist.
+277	Zé Neto & Cristiano	Your Brazilian country duet could harmonize an argument.
+278	Slipknot	Your playlist has more masks than your Halloween cupboard.
+279	Steve Lacy	Your guitar has developed a suspiciously catchy groove.
+280	Wizkid	Your Afrobeats playlist won't allow a chair on the dance floor.
+281	Chance the Rapper	Your playlist wore a baseball cap and brought a notebook full of rhymes.
+282	Plan B	Your plan B is apparently also reggaeton.
+283	Mitski	Your sad indie playlist can find heartbreak in a washing machine.
+284	DJ Khaled	Your playlist has another one, even when you thought it was done.
+285	Christina Aguilera	Your shower singing is about to be humbled by a vocal run.
+286	Bon Jovi	Your air guitar is still auditioning for a New Jersey stadium.
+287	The Notorious B.I.G.	Your playlist has a rhyme for everything except organizing your files.
+288	Rammstein	Your speakers now have their own pyrotechnics budget.
+289	The Killers	Your playlist believes every evening is a karaoke competition.
+290	Aventura	Your bachata playlist has taught your furniture to sway.
+291	Burna Boy	Your Afrobeats playlist is a giant on the dance floor.
+292	Chencho Corleone	Your Latin playlist has an extremely smooth Godfather impression.
+293	blackbear	Your playlist is a bear with a very emotional social media feed.
+294	Jhené Aiko	Your midnight playlist has a soft-focus moon.
+295	Skrillex	Your speakers frequently impersonate a malfunctioning robot.
+296	Vishal-Shekhar	Your Hindi movie playlist booked two composers and no quiet moments.
+297	blink-182	Your pop-punk playlist is permanently seventeen.
+298	La Arrolladora Banda El Limón De Rene Camacho	Your banda playlist has a name longer than some songs.
+299	Summer Walker	Your evening routine comes with an R&B breakup advisory.
+300	David Bowie	Your playlist has more personas than your browser has profiles.
+301	U2	Your playlist has enough stadium ambition to require aviation clearance.
+302	Little Mix	Your pop harmonies are a very coordinated group project.
+303	Clean Bandit	Your kitchen is now a classical orchestra's dance rehearsal.
+304	Gracie Abrams	Your sad-pop playlist is journaling in lowercase.
+305	Darell	Your reggaeton playlist has a standing reservation after midnight.
+306	Foo Fighters	Your air drums are taking this very seriously.
+307	Yeat	Your playlist is a sci-fi sound effect that learned trap.
+308	Danny Ocean	Your playlist sailed into a tropical ocean and stayed there.
+309	De La Ghetto	Your queue's ghetto party is running remarkably smoothly.
+310	Labrinth	Your soundtrack has upgraded every minor inconvenience into a finale.
+311	The 1975	Your playlist thinks vintage synths make any year 1975.
+312	My Chemical Romance	Your eyeliner has outlived the original emo era.
+313	Maria Becerra	Your dance playlist is collecting Argentine pop stamps.
+314	Conan Gray	Your bedroom pop has written three emotional essays today.
+315	Ludacris	Your playlist has a very ludicrous number of punchlines.
+316	Kehlani	Your R&B playlist is better at discussing feelings than your group chat.
+317	Maná	Your playlist keeps asking for another emotionally dramatic guitar solo.
+318	Benson Boone	Your pop ballad has an impressive backflip budget.
+319	Nickelback	Your playlist is legally required to defend Nickelback at parties.
+320	Matheus & Kauan	Your country duets have their own emotional support harmonies.
+321	Mac DeMarco	Your playlist has a thrifted guitar and a built-in slouch.
+322	League of Legends	Your gaming playlist has queued for ranked and forgotten to sleep.
+323	Oscar Maydon	Your corridos have acquired a dramatic new hat.
+324	Central Cee	Your drill playlist is geographically central even when you're not.
+325	RAYE	Your pop-soul playlist is doing a glamorous emotional audit.
+326	Bring Me The Horizon	Your playlist went looking for the horizon and found another breakdown.
+327	Timbaland	Your song intros have more production than your entire computer.
+328	Alessia Cara	Your playlist is a thoughtful teenager in a coffee shop.
+329	ScHoolboy Q	Your rap playlist got an A in swagger and a Q in school.
+330	Paulo Londra	Your playlist is taking a very rhythmic trip around Argentina.
+331	Marc Anthony	Your kitchen salsa lesson now has a full-time instructor.
+332	Måneskin	Your playlist wears eyeliner and leather to the grocery store.
+333	Led Zeppelin	Your guitar solo has been promoted to lead architect.
+334	Blessd	Your playlist is blessed with an unusually assertive beat.
+335	Meek Mill	Your aux cord has a motivational speaker attached.
+336	Julión Álvarez y su Norteño Banda	Your regional Mexican collection has a whole norteño band on standby.
+337	Teddy Swims	Your playlist has enough soulful warmth to replace the heating bill.
+338	Dalex	Your late-night playlist moved its curfew to tomorrow.
+339	Chase Atlantic	Your headphones are taking a very moody drive along the Atlantic.
+340	Prince Royce	Your bachata playlist has nominated itself royalty.
+341	Olivia Dean	Your listening lounge has exceptionally tasteful soul.
+342	Luis Fonsi	Your playlist has been dancing since that one Spanish summer.
+343	Tove Lo	Your pop playlist has one very dramatic Swedish eyebrow raise.
+344	Florida Georgia Line	Your country duo has an entire state line for a chorus.
+345	Alka Yagnik	Your movie soundtrack is absolutely not skipping the romantic duet.
+346	Alejandro Sanz	Your Spanish love songs have more dramatic tension than your taxes.
+347	The Lumineers	Your morning folk singalong is illuminated by decorative fairy lights.
+348	Sfera Ebbasta	Your Italian trap playlist has brought its own bass cannon.
+349	Gabito Ballesteros	Your corridos have a permanent reservation on the aux.
+350	Deftones	Your headphones are floating through a shoegaze cloud with a suspiciously heavy gravity setting.
+351	Billy Joel	Your piano man has claimed the entire bar.
+352	Florence + The Machine	Your playlist has a machine that converts feelings into cathedral vocals.
+353	Anderson .Paak	Your groove is smoother than your punctuation.
+354	GIVĒON	Your sad baritone has temporarily lowered the room temperature.
+355	Muse	Your playlist thinks the apocalypse needs a guitar solo.
+356	Jeremih	Your late-night R&B refuses to tell time.
+357	TV Girl	Your indie-pop is a television series with vintage samples.
+358	Cartel De Santa	Your rap playlist has redecorated the cartel's Santa room.
+359	Jennifer Lopez	Your playlist is still waiting for the dance floor to catch up.
+360	Bastille	Your playlist has been dramatically storming a very indie fortress.
+361	Alfredo Olivas	Your corridos have gone full norteño at breakfast.
+362	El Alfa	Your dembow playlist moves faster than your feet can process.
+363	Juanes	Your guitar playlist has a very persuasive Latin rock accent.
+364	Luke Bryan	Your tailgate has become the country-pop main stage.
+365	Tanishk Bagchi	Your soundtrack finds a remix opportunity in every film scene.
+366	Jonas Blue	Your summer playlist has a private blue island.
+367	T.I.	Your beats have a very serious two-letter introduction.
+368	Sachin-Jigar	Your movie playlist has two composers sharing one enormous chorus.
+369	Milo j	Your rap playlist keeps its emotions in tiny lower-case letters.
+370	Joan Sebastian	Your ranchera collection brought a horse and a heartbreaking melody.
+371	Bruce Springsteen	Your playlist has a boss and a very long road trip.
+372	Clairo	Your bedroom pop is whispering about its feelings again.
+373	Omar Courtz	Your reggaeton playlist won't settle for one chorus.
+374	Kings of Leon	Your guitar has put on Southern rock leather.
+375	YG	Your playlist has West Coast energy and an extremely short stage name.
+376	DJ Luian	Your producer's tag has become a household greeting.
+377	Jonas Brothers	Your nostalgic playlist is a family reunion with guitars.
+378	Whitney Houston	Your shower singing is no match for that power note.
+379	Avril Lavigne	Your inner skater has commandeered the aux.
+380	Dave	Your playlist is surprisingly intense for a name as short as Dave.
+381	Amy Winehouse	Your jazz-soul playlist has a vintage microphone and immaculate taste.
+382	NATTI NATASHA	Your reggaeton queue has taken control of the dance floor.
+383	JENNIE	Your playlist has built a red-carpet entrance for itself.
+384	Chappell Roan	Your playlist has glitter boots and a full karaoke constitution.
+385	Backstreet Boys	Your nostalgia arrives in a perfectly coordinated five-piece formation.
+386	Jay Wheeler	Your romantic playlist is delivering a heartbreak by express shipping.
+387	Alejandro Fernández	Your mariachi playlist has a very dramatic son of a legend.
+388	Hans Zimmer	Your dishwasher now sounds like a Christopher Nolan finale.
+389	Udit Narayan	Your soundtrack treats every stroll like the big romantic scene.
+390	Julia Michaels	Your songwriting playlist has a pen, a notebook and complicated feelings.
+391	GIMS	Your French pop playlist has a very serious sunglasses requirement.
+392	The Script	Your playlist is reading its own emotionally dramatic script.
+393	Calibre 50	Your country corridos are precisely calibrated for heartbreak.
+394	Atif Aslam	Your soundtrack has a soft-focus romantic bridge.
+395	Glass Animals	Your animals are made of glass and somehow sound tropical.
+396	Lost Frequencies	Your house playlist is still searching for the missing frequency.
+397	Mambo Kingz	Your party playlist has officially crowned the mambo.
+398	Kelly Clarkson	Your breakup playlist has been promoted into a power ballad.
+399	Kumaar	Your movie playlist is rhyming its way through the credits.
+400	TINI	Your pop playlist thinks every day deserves choreography.
+401	Bibi Blocksberg	A witch's audio adventures. Your broomstick has premium Bluetooth.
+402	Jack Johnson	Your vacation has a guitar, flip-flops and absolutely no deadlines.
+403	Stevie Wonder	Your keyboard is about to teach your fingers humility.
+404	The Offspring	Your punk playlist has an offspring with a skateboard.
+405	Jimin	Your K-pop dance rehearsal needs a separate calendar.
+406	Ovy On The Drums	Apparently your drum machine has its own producer.
+407	Vicente Fernández	Your ranchera collection wears a sombrero to the supermarket.
+408	Juicy J	Your bass line has a Memphis passport and a juice box.
+409	Bee Gees	Even a trip to the fridge turns into a disco strut.
+410	Rod Wave	Your feelings are arriving in waves. The subwoofer is responsible.
+411	Mark Ronson	Your producer playlist has polished your lunch into a hit single.
+412	Phil Collins	You bought headphones specifically to air-drum that one fill.
+413	NAV	Your playlist has satellite navigation for melodic trap.
+414	Ryan Castro	Your Colombian dance floor has annexed the kitchen.
+415	The Smiths	Your indie sadness has a cardigan and a library card.
+416	Aerosmith	Your scarves have achieved stadium-rock status.
+417	Eslabon Armado	Your sierreño playlist sounds like a heartbreak with strings attached.
+418	Alok	Your DJ playlist's bass is working overtime in Brazil.
+419	Bonez MC	Your German rap sounds like a skeleton with a beat machine.
+420	NLE Choppa	Your aux cable identifies as a chainsaw with a trap beat.
+421	The Strokes	Your cool indie-rock hair is out of bed before you are.
+422	Three Days Grace	Three days of grace, approximately four albums of angst.
+423	SEVENTEEN	Your K-pop group has more members than your group chat.
+424	Eagles	Your playlist just checked into a hotel and may never leave.
+425	The Police	Your playlist is under arrest for excessive bass lines.
+426	Dominic Fike	Your indie-pop soundtrack has very convincing afternoon-sun lighting.
+427	Niall Horan	Your pop playlist has a very Irish sense of timing.
+428	Vance Joy	Your ukulele apparently has a dedicated emotional department.
+429	Noriel	Your dance playlist has declined all requests to sit down.
+430	Dire Straits	Your guitar is making money while you are doing the dishes.
+431	6ix9ine	Your playlist's spelling needs a number pad.
+432	NewJeans	Your playlist put on brand-new jeans and immediately got cooler.
+433	Piso 21	Your Latin pop has a reserved seat on the twenty-first floor.
+434	Avenged Sevenfold	Your metal playlist has sevenfold redundancy. Very IT-friendly.
+435	Ricardo Arjona	Your playlist is a romantic novel pretending to be a song.
+436	Bon Iver	Your winter cabin soundtrack has a thermal blanket made of falsetto.
+437	Mc IG	Your funk playlist doesn't believe in quiet small talk.
+438	Karan Aujla	Your Punjabi playlist is too confidently catchy to be background music.
+439	Brytiago	Your reggaeton soundtrack has acquired another smooth midnight voice.
+440	Los Ángeles Azules	Your cumbia playlist has blue angels on security detail.
+441	Rae Sremmurd	Your playlist has approximately twice the party energy it needs.
+442	Jess Glynne	Your house-pop playlist knows exactly when to start singing.
+443	Rex Orange County	Your indie pop has a royal title and a colorful postcode.
+444	beabadoobee	Your bedroom pop is so cozy your speakers need slippers.
+445	felix jaehn	Your house playlist is allergic to an empty dance floor.
+446	Nate Dogg	Your hooks have a legendary guest appearance policy.
+447	ENHYPEN	Your K-pop playlist is improving its choreography every comeback.
+448	Nelly Furtado	Your pop playlist is trying to convince you it can fly.
+449	Sameer Anjaan	Your film soundtrack has a lyrical love letter for everything.
+450	Russ	Your playlist has a whole album dedicated to somebody named Russ.
+451	Nelly	Your aux cable has an extremely persuasive country-rap crossover plan.
+452	LANY	Your late-night playlist has dropped all unnecessary vowels.
+453	Pearl Jam	Your grunge playlist comes with a bonus flannel shirt.
+454	Céline Dion	Even your subtitles sound like a power ballad.
+455	Laufey	Your jazz playlist has a cellist and a vintage coffee cup.
+456	Mumford & Sons	Your banjo has a family business and a loud chorus.
+457	Alex Warren	Your playlist wants every ordinary moment to be the emotional climax.
+458	Disclosure	Your house playlist has disclosed its confidential dance moves.
+459	Zion	Your playlist has taken its place on the throne of reggaeton.
+460	The Marías	Your dreamy pop soundtrack is probably too cool to answer the phone.
+461	Grupo Menos É Mais	Your Brazilian pagode playlist puts the plus in group harmonies.
+462	Alesso	Your DJ playlist is a festival finale that refuses to finish.
+463	Bryan Adams	Your guitar is still working on the summer of '69.
+464	Disturbed	Your speakers are down with the volume knob.
+465	Luan Santana	Your Brazilian country playlist has a private heartbreak hotline.
+466	Wesley Safadão	Your dance playlist has a Brazilian party schedule with no closing time.
+467	H.E.R.	Your soul playlist refuses to identify itself without periods.
+468	Tom Odell	Your piano ballads insist that every raindrop is emotionally significant.
+469	White Noise Radiance	You installed a music player to listen to the sound it makes when empty.
+470	Kevin Gates	Your rap playlist keeps a running balance of emotional debts.
+471	Jason Aldean	Your country playlist has a pickup truck and a stadium permit.
+472	6LACK	Your R&B playlist is missing a vowel and a reasonable bedtime.
+473	Johnny Cash	Your playlist wears black to every social event.
+474	Magenta	Your playlist coordinated its entire aesthetic around one color.
+475	Phoebe Bridgers	Your playlist seems to have misplaced the sun.
+476	Rita Ora	Your pop playlist has accepted a standing invitation to the celebrity party.
+477	Grupo Marca Registrada	Your regional Mexican collection is officially trademarked for heartbreak.
+478	Macklemore & Ryan Lewis	Your thrift-store soundtrack includes two names and excellent bargains.
+479	Limp Bizkit	Your backwards cap has a dedicated nu-metal mode.
+480	Tiago PZK	Your Latin rap playlist has abbreviated the rest of its name for speed.
+481	Empire Of The Sun	Your synth-pop playlist has established a solar-powered empire.
+482	Los Temerarios	Your romantic collection is feeling extremely daring about ballads.
+483	TOMORROW X TOGETHER	Your playlist is texting tomorrow and today at the same time.
+484	RAF Camora	Your rap playlist has an impeccable Austrian-German bass supply.
+485	Cyndi Lauper	Your playlist has argued that fun is a constitutional right.
+486	Thomas Rhett	Your country-pop soundtrack has an entire family barbecue planned.
+487	Juan Gabriel	Your romantic Mexican ballads have entered full theatrical mode.
+488	Ryan Lewis	Your producer playlist brings the exact amount of dramatic percussion.
+489	Moneybagg Yo	Your wallet does not contain as much money as your playlist's stage name.
+490	Five Finger Death Punch	Your workout playlist has five fingers and zero interest in stretching.
+491	The Cure	Your goth playlist has prescribed a very large dose of eyeliner.
+492	Fetty Wap	Your trap hooks have acquired a second phone number just for ad-libs.
+493	Mithoon	Your movie ballads sound like they've been carefully seasoned.
+494	Ana Castela	Your Brazilian country playlist is wearing boots with impeccable confidence.
+495	José José	Your romantic ballads got so emotional they needed two names.
+496	Marco Antonio Solís	Your Latin ballad has a very distinguished moustache-shaped aura.
+497	KHEA	Your Argentine trap playlist dropped a couple of vowels for efficiency.
+498	Nicki Nicole	Your rap-pop playlist has about as much cool as a small nightclub.
+499	Korn	Your cereal comes with seven strings and a breakdown.
+500	sombr	Your playlist's lowercase melancholy has its own rain cloud.
+501	benny blanco	Your playlist's least visible person is making half the hits.
+502	Bibi und Tina	Your magic-horse audio adventures deserve a stable Wi-Fi connection.
+503	Calum Scott	Your breakup playlist has hired a Scottish soul specialist.
+504	Maiara & Maraisa	Your Brazilian country duets have twice the heartbreak coverage.
+505	MØ	Your playlist has a Scandinavian pop chorus and an extremely efficient name.
+506	B.o.B	Your rapper's initials are spaced exactly as far apart as the beat.
+507	PinkPantheress	Your bedroom-pop playlist has the runtime of a short commute.
+508	Victor Mendivil	Your corridos have an audibly expensive cowboy hat.
+509	KK	Your movie soundtrack has reduced its name to two very emotional letters.
+510	Los Tigres Del Norte	Your norteño playlist has its own accordion-powered tiger reserve.
+511	Outkast	Your playlist isn't stuck in the past; it's stationed in an Atlanta funk laboratory.
+512	Original Broadway Cast of Hamilton	Your Broadway playlist turns a grocery receipt into a founding document.
+513	Jason Mraz	Your acoustic pop has a very enthusiastic smile.
+514	YNW Melly	Your melodic trap soundtrack brought a lot of feelings to the beat.
+515	NIKI	Your late-night pop playlist was penned by a very thoughtful diarist.
+516	Kane Brown	Your country playlist is modern enough to have its own Bluetooth boots.
+517	Jesse & Joy	Your pop duet has managed to make the word Joy sound heartbreakingly serious.
+518	will.i.am	Even your software updates insist on a futuristic party mix.
+519	Alec Benjamin	Your indie-pop playlist writes tiny stories about every awkward experience.
+520	Gera MX	Your Mexican rap queue has a bass drum with its own street address.
+521	Chief Keef	Your drill playlist has appointed a chief.
+522	Dream Supplier	Your sleep soundtrack delivers dreams with suspicious reliability.
+523	MGMT	You've made an indie-synth nostalgia trip into a full-time electric feel.
+524	Matuê	Your Brazilian trap playlist ignores the speed limit.
+525	Steve Aoki	Your DJ playlist appears to have misplaced an entire cake.
+526	Manoj Muntashir	Your movie soundtrack has a lyric writer for every single dramatic glance.
+527	Mon Laferte	Your playlist has the emotional drama of an art-house movie and a trumpet.
+528	Bazzi	Your pop playlist has claimed outer space for one romantic chorus.
+529	Dean Lewis	Your sad songs demand a two-person acoustic support group.
+530	LE SSERAFIM	Your playlist is fearless. Your attempts at the choreography aren't.
+531	Filipe Ret	Your Brazilian rap playlist sounds like it's reading your mind.
+532	Rema	Your Afrobeats playlist can stay calm while your dancing becomes chaotic.
+533	Train	Your playlist has been waiting at the platform for its own catchy chorus.
+534	Swedish House Mafia	Your house playlist has three DJs and a very organized dance-floor syndicate.
+535	The Cranberries	Your playlist has mistaken berries for a very emotional guitar riff.
+536	JID	Your rap playlist gets extra syllables per minute.
+537	Cosculluela	Your Latin rap is carrying enough Puerto Rican swagger to fill the room.
+538	Young Miko	Your dance playlist has a late-night crush and an excellent groove.
+539	Lord Huron	Your indie-folk playlist has a lake and a haunted campfire.
+540	Sayeed Quadri	Your movie soundtrack will rhyme your way out of literally anything.
+541	Damso	Your French-language rap has more bass and mood than the weather forecast.
+542	KPop Demon Hunters Cast	Your fictional demon hunters have secured real estate in your playlists.
+543	Pablo Alborán	Your romantic pop piano has notified everyone about your feelings.
+544	Mustard	Your bass-heavy playlist has a condiment budget.
+545	AFROJACK	Your EDM playlist's jackhammer mode is suspiciously effective.
+546	Juan Luis Guerra 4.40	Your merengue collection has a running number and a brass section.
+547	Soda Stereo	Your rock playlist has converted soda into surround sound.
+548	Gwen Stefani	Your spelling test has a dance break. The word is bananas.
+549	Baby Keem	Your rap playlist has brought a baby-sized stage name and a full-size beat.
+550	Mrs. GREEN APPLE	Your Japanese pop has the energy of a very enthusiastic fruit stand.
+551	Ricky Martin	Your dance floor has entered perpetual Latin-pop mode.
+552	Lin-Manuel Miranda	You accidentally turned every conversation into a musical.
+553	Morad	Your Spanish rap playlist has enough confidence for the whole street.
+554	Hailee Steinfeld	Your pop soundtrack has arrived with a very tidy vocal hook.
+555	Trueno	Your Argentine rap sounds like a thunderstorm with superior timing.
+556	Trey Songz	Your R&B playlist has a surprisingly elaborate vocal invitation.
+557	Alemán	Your Mexican rap has taken over the bass knob.
+558	Jelly Roll	Your country-rap playlist is a sweet roll of deeply serious feelings.
+559	Aitana	Your Spanish-pop playlist is already organizing a summer concert.
+560	Journey	Your playlist insists that the word Don't is motivational.
+561	Yuvan Shankar Raja	Your film soundtrack has extra strings for every delicate moment.
+562	Marvin Gaye	Your soul playlist is so smooth that the nearest chair has started dancing.
+563	Rain Sounds	You have premium headphones and use them to listen to meteorology.
+564	Tems	Your R&B and Afrobeats blend has a quiet nighttime confidence.
+565	Sade	Your playlist has replaced central heating with velvet-smooth vocals.
+566	Tyler Childers	Your sad country soundtrack has mud on its boots.
+567	Weezer	Your inner nerd-rock fan refuses to put down the guitar.
+568	John Williams	Your breakfast now sounds like the opening shot of a space opera.
+569	Cazzu	Your Latin urban playlist has a very stylish goth corner.
+570	George Ezra	Your pop playlist sounds like a road trip in extremely sunny weather.
+571	King Von	Your drill collection wears a royal title with its heavy beats.
+572	d4vd	Your alt-pop playlist has made a very efficient number substitution.
+573	Cage The Elephant	Your indie-rock elephant has moved into the living room.
+574	Lizzo	Your playlist is a self-confidence seminar with flute breaks.
+575	Fifth Harmony	Your harmony playlist keeps counting to five, even during the chorus.
+576	Dei V	Your Latin trap playlist has taken a very exclusive V-shaped route.
+577	Diljit Dosanjh	Your Punjabi party playlist has appointed a full-time dance ambassador.
+578	Skillet	Your frying pan is worried the Christian rock band will borrow its name.
+579	Leon Bridges	Your soul playlist bridges generations using one very vintage guitar.
+580	Depeche Mode	Your synth-pop playlist is on a permanent black-clothing dress code.
+581	Luciano	Your rap playlist is making nocturnal German club plans again.
+582	AP Dhillon	Your Punjabi pop hooks have claimed the passenger seat.
+583	Los Tucanes De Tijuana	Your norteño playlist has turned several ordinary birds into a brass party.
+584	Gerardo Ortiz	Your corridos have named their own official heartbreak spokesperson.
+585	Sonu Nigam	Your movie soundtrack has a voice that makes karaoke feel like a risky decision.
+586	Armin van Buuren	Your trance playlist is doing a three-hour warm-up for the sunrise.
+587	Ski Mask The Slump God	Your queue's ski-mask aesthetic is warmer than your actual jacket.
+588	Madison Beer	Your pop playlist paired glossy production with a full emotional inventory.
+589	Latto	Your playlist's lottery ticket is a very confident rap hook.
+590	Evanescence	Your gothic playlist has resurrected the dramatic piano.
+591	Chino Pacas	Your corridos have brought a very youthful cowboy attitude.
+592	iann dior	Your emo-rap soundtrack left its diary open near the synthesizer.
+593	Daryl Hall & John Oates	Your blue-eyed-soul playlist has excellent hair and an even better bass line.
+594	Badshah	Your Hindi party playlist has adopted a royal title.
+595	Bob Dylan	Your listening habits now require poetry annotations and several harmonicas.
+596	Wale	Your rap playlist has so many sports metaphors it might need a scoreboard.
+597	Jessie J	Your pop playlist has no trouble pronouncing J at full volume.
+598	aespa	Your K-pop playlist is in the middle of a virtual universe expansion.
+599	Hugo & Guilherme	Your Brazilian country playlist has commissioned another romantic duet.
+600	Lil Jon	Even your mouse clicks are being shouted at by a crunk hype man.
+601	TOTO	Your Toto playlist has blessed the rains and ignored the weather app.
+602	Earth, Wind & Fire	Your funk collection contains three separate weather systems.
+603	Lunay	Your Latin dance soundtrack is basically the moon with a beat.
+604	Fred again..	Your party playlist is emotional again, again and again.
+605	Julieta Venegas	Your pop-rock accordion has a very accomplished feelings department.
+606	bbno$	Your playlist's bank account is spelled with a dollar sign because optimism.
+607	Diddy	Your hip-hop soundtrack has a producer for every single ad-lib.
+608	Hillsong Worship	Your playlist has turned the living room into a worship hall.
+609	V	Your entire K-pop bias has been compressed into one letter.
+610	Flume	Your electronic playlist is a river of highly experimental beats.
+611	Yo Yo Honey Singh	Your Punjabi party playlist has two yos and no pause button.
+612	Shaggy	Your playlist knows it wasn't him. The play count says otherwise.
+613	ROSÉ	Your K-pop playlist has one extra rose and a flawless hook.
+614	Skepta	Your UK grime playlist has absolutely no need for a name tag saying cool.
+615	Tinashe	Your R&B playlist is serving perfectly timed late-night choreography.
+616	Glee Cast	You've turned your music library into a high school musical department.
+617	Black Sabbath	Your speakers summoned the original metal Sabbath before breakfast.
+618	Carlos Vives	Your Colombian folk-pop has upgraded your kitchen to a festival.
+619	Zac Brown Band	Your barbecue playlist owns a very impressive country-band hat.
+620	BigXthaPlug	Your bass line is so large it needs a plug of its own.
+621	Geolier	Your Italian rap playlist has claimed a whole Naples neighborhood.
+622	Ha*Ash	Your Latin duet has enough harmonies to make the ampersand sing.
+623	PNL	Your French rap playlist refuses to turn the mood lights up.
+624	Nio Garcia	Your dance floor has one more smooth Puerto Rican voice than seats.
+625	Sid Sriram	Your movie music is quietly turning every scene into a love story.
+626	Paul McCartney	Your playlist's bassist has enough melodies to support a small civilization.
+627	Jubin Nautiyal	Your Hindi soundtrack brings a serene ballad to even the messiest afternoon.
+628	Calle 24	Your playlist has a street address and a heavy accordion.
+629	Iron Maiden	Your metal mascot has more outfits than your entire wardrobe.
+630	Mc Don Juan	Your Brazilian funk playlist has hired an impeccably named DJ.
+631	X Ambassadors	Your pop-rock playlist has a diplomatic mission to the chorus.
+632	LISA	Your K-pop playlist can't decide between dancing and looking effortlessly cool.
+633	Elevation Worship	Your Sunday playlist is rising through the speaker grille.
+634	Daya	Your pop playlist has given your headphones a very sunny day.
+635	Rod Stewart	Your playlist wears a spectacularly British haircut to karaoke.
+636	Foster The People	Your indie-pop soundtrack is fostering a surprising number of earworms.
+637	Tones And I	Your playlist has an extra note in every second vowel.
+638	Wyclef Jean	Your hip-hop fusion playlist has a passport with no remaining pages.
+639	The Goo Goo Dolls	Your guitar-driven heartbreak has a strangely adorable band name.
+640	Arcane	Your gaming soundtrack turned tooltips into dramatic character development.
+641	Luísa Sonza	Your Brazilian pop playlist has entered its very glamorous era.
+642	Nas	Your rap playlist cites New York street corners like footnotes.
+643	James Bay	Your acoustic-rock soundtrack has unfolded an entire emotional map.
+644	Capital Bra	Your German rap playlist has its own capital city.
+645	Shankar Mahadevan	Your movie soundtrack has a voice trained to outlast every movie scene.
+646	Kacey Musgraves	Your country playlist is so tastefully reflective it has its own moodboard.
+647	Tulus	Your Indonesian pop playlist is auditioning for the softest chorus ever.
+648	MARINA	Your playlist has a crown, some diamonds and a side of existential dread.
+649	Los Bukis	Your Mexican romantic harmonies have obtained full citizenship in your heart.
+650	Galantis	Your house playlist has renamed the dance floor a sea of synths.
+651	Orochi	Your Brazilian trap playlist summoned an exceptionally powerful serpent.
+652	AJR	Your indie-pop orchestra is producing the soundtrack to your own notifications.
+653	R.E.M.	Your alternative playlist has been losing its religion for decades.
+654	George Michael	Your pop playlist has immaculate faith in a saxophone solo.
+655	Ice Cube	Your rap playlist cools the room down by sheer confidence.
+656	KATSEYE	Your pop group's eye contact with the camera is better than yours.
+657	Lukas Graham	Your emotional pop has calculated exactly how many years it takes to grow up.
+658	Veigh	Your Brazilian trap playlist is veering into breakfast at full volume.
+659	MEDUZA	Your dance playlist has snakes for headphones and stone for bass.
+660	Blake Shelton	Your country playlist wore its baseball cap to the formal dinner.
+661	Dan + Shay	Your country-pop harmony comes in a convenient two-person package.
+662	Charlie Brown Jr.	Your Brazilian rock playlist takes its cartoon name surprisingly seriously.
+663	JVKE	Your playlist has abbreviated a joke into a very catchy piano hook.
+664	Enya	Your ambient playlist has more mist than your local weather.
+665	Carly Rae Jepsen	Your pop playlist has been calling you maybe for over a decade.
+666	Key Glock	Your bass line has the security code to the entire dance floor.
+667	Becky Hill	Your dance playlist has appointed a hill as its vocal peak.
+668	Zoé	Your alternative-rock soundtrack is out in space with an emotional guitar.
+669	girl in red	Your playlist has found exactly one color to describe its favorite girl.
+670	Lyanno	Your Latin pop queue has one smooth vocal and no patience for silence.
+671	The Doors	Your playlist opened all the doors to a very psychedelic evening.
+672	C. Tangana	Your Spanish art-pop soundtrack has an extremely well-dressed brass section.
+673	Eric Church	Your country playlist conducts a full Sunday service at the bar.
+674	Papa Roach	Your playlist treats the exterminator's name as a signal for a guitar riff.
+675	Busta Rhymes	Your rap playlist has more syllables than a keyboard has keys.
+676	Santa Fe Klan	Your Mexican rap collection has a Santa-themed hip-hop family reunion.
+677	24kGoldn	Your hooks glitter like a very expensive chain.
+678	Vishal Mishra	Your movie playlist makes every rainy scene more emotionally efficient.
+679	The Game	Your rap playlist has named itself the game and promptly won the aux cord.
+680	Emilia	Your Argentine pop has a dance-floor résumé longer than your grocery list.
+681	Vishal Dadlani	Your Bollywood rock soundtrack refused to choose between singing and swagger.
+682	Sunidhi Chauhan	Your soundtrack has an incredibly impressive vocal sparkle budget.
+683	Ludovico Einaudi	Your piano pieces make even reinstalling Linux feel like an arthouse film.
+684	Dean Martin	Your playlist is so charming it could sell a martini to a teetotaler.
+685	Lynyrd Skynyrd	Your guitar solo wants an entire interstate highway named after it.
+686	Tim McGraw	Your country playlist has very strong feelings about Friday night.
+687	MC Cabelinho	Your Brazilian funk has a tiny hair-related stage name and enormous bass.
+688	Harris Jayaraj	Your movie playlist can make an ordinary walk feel like an action montage.
+689	Pusha T	Your rap playlist treats its metaphors like luxury goods.
+690	Bruno & Marrone	Your Brazilian country duet has another pair of perfect harmonies.
+691	Jax Jones	Your dance playlist is trying to make trigonometry sound fun.
+692	James Blunt	Your sad ballads have been blunt about your emotional state.
+693	A$AP Ferg	Your Harlem playlist includes a highly effective dollar-sign punchline.
+694	Hindia	Your Indonesian indie soundtrack has thoughtfully moved north into your feelings.
+695	R3HAB	Your EDM playlist has entered bass-drop rehabilitation.
+696	Topic	Your producer's name is the conversation topic whenever the beat drops.
+697	Rich The Kid	Your stage name is wealthier than your actual listening setup.
+698	Ferrugem	Your pagode playlist has turned rust into a surprisingly polished groove.
+699	Passenger	Your acoustic playlist has booked a window seat and a broken heart.
+700	George Strait	Your country playlist has enough royal authority to straighten your hat.
+701	HUGEL	Your house playlist demands a hug and a festival wristband.
+702	Christina Perri	Your tender ballads have put a thousand-year hold on moving on.
+703	Dolly Parton	Your playlist has more rhinestones and warmth than your wardrobe.
+704	ILLENIUM	Your EDM playlist glows in the dark and has a very emotional drop.
+705	Mohit Chauhan	Your Hindi film playlist supplies a romantic voice to every sunset.
+706	Pentatonix	Your choir does not require any instruments and your neighbors know it.
+707	Lata Mangeshkar	Your playlist has a timeless voice that makes your shower singing reconsider.
+708	Melendi	Your Spanish pop has packed a guitar and a lot of very honest feelings.
+709	Ella Langley	Your country-rock playlist has booked a table at the heartbreak rodeo.
+710	The Beach Boys	Your playlist insists the beach is a state of mind, not a location.
+711	Guè	Your Italian rap playlist has dropped a letter and gained a lot of bass.
+712	Keane	Your moody piano rock has hired an entire stadium for its heartbreak.
+713	LUDMILLA	Your Brazilian pop playlist does not believe in small choreography.
+714	YOASOBI	Your Japanese pop playlist has a whole story for every night out.
+715	Ivan Cornejo	Your sad sierreño playlist sounds like a broken heart with a guitar warranty.
+716	Stromae	Your French-language pop has turned an existential crisis into a dance.
+717	Continental	Your playlist sounds worldly enough to need its own international adapter.
+718	Scorpions	Your air guitar has a perm and is waiting for a very big solo.
+719	La Santa Grifa	Your Mexican hip-hop playlist turned Santa's workshop into a studio.
+720	Alice In Chains	Your grunge playlist has a chain and a very heavy emotional anchor.
+721	Cody Johnson	Your country playlist soundchecks before the rodeo opens.
+722	MF DOOM	Your playlist is still wearing the mask in a music player that runs Doom.
+723	Aya Nakamura	Your French pop has been effortlessly cool since the party started.
+724	El Fantasma	Your corridos have a ghostly name and very solid accordion chops.
+725	Ozzy Osbourne	Your metal playlist has the Prince of Darkness supervising the sound check.
+726	Jon Pardi	Your country playlist has made a pardner out of your aux cord.
+727	FloyyMenor	Your Chilean party playlist requires an extra Y for maximum bass.
+728	Shankar-Ehsaan-Loy	Your film soundtrack has enough composers to form a committee.
+729	S. P. Balasubrahmanyam	Your movie collection has enough vocal range to embarrass a whole karaoke room.
+730	Jeezy	Your rap playlist has its own motivational snowman.
+731	PnB Rock	Your Philadelphia soundtrack blends sad melodies and hip-hop like a very sincere mixtape.
+732	Almighty	Your stage name has reached maximum power before the chorus.
+733	Adam Levine	Your pop playlist has a frontman who never takes the dance floor off duty.
+734	Xavi	Your sierreño playlist is surprisingly good at making three chords feel like a whole story.
+735	Maren Morris	Your country-pop playlist is emotionally honest in very expensive boots.
+736	Tears For Fears	Your eighties playlist has two whole emotions before the synthesizer even starts.
+737	Noah Cyrus	Your sad pop has a famous surname and an independent weather forecast.
+738	Banda El Recodo	Your brass section has been touring since before your computer was invented.
+739	Natalia Lafourcade	Your Mexican indie folk is wearing a very elegant embroidered shirt.
+740	Iggy Azalea	Your rap playlist has a flower name and a stadium-pop wardrobe.
+741	Norah Jones	Your soft jazz has made the kitchen into a tasteful late-night lounge.
+742	MC GP	Your Brazilian funk playlist has acquired the initials of a racing circuit.
+743	Kumar Sanu	Your film soundtrack is quietly competing for most romantic voice in the room.
+744	D-Block Europe	Your UK rap playlist converted a postal block into a map of late nights.
+745	Milky Chance	Your indie-pop playlist has accidentally turned milk into a mood.
+746	Leslie Odom Jr.	Your Broadway playlist expects you to sing your own mail delivery.
+747	Ms. Lauryn Hill	Your playlist has about as much soul as a whole record store.
+748	The Smashing Pumpkins	Your alt-rock collection smashed the vegetables and kept the guitar pedals.
+749	Die drei ??? Kids	Your junior mystery soundtrack is investigating the disappearance of your free time.
+750	Niska	Your French rap collection has a crew and an extremely catchy chorus.
+751	Sleepy Hallow	Your spooky rap playlist refuses to acknowledge bedtime.
+752	Shubh	Your Punjabi hooks have the confidence of an entire dance floor.
+753	Ken Carson	Your playlist has named itself a car brand and installed extra bass.
+754	Capo Plaza	Your trap soundtrack is making a very convincing case for the town square.
+755	Oliver Tree	Your music player's tree has a haircut and a track suit.
+756	Seeb	Your dance playlist definitely saw the light of the summer festival season.
+757	Pierce The Veil	Your emo playlist has mistaken a veil for a guitar-pedal instruction.
+758	Juhn	Your reggaeton playlist is keeping the bass line after curfew.
+759	Ray Dalton	Your soul-pop playlist brought a voice big enough for your tiny speakers.
+760	The Black Keys	Your blues-rock duo had enough black keys without needing a piano.
+761	Jowell & Randy	Your Latin playlist booked two vocalists and moved the furniture.
+762	Ella Henderson	Your dance-pop playlist is lifting its voice over the entire beat.
+763	keshi	Your bedroom R&B has put a tiny lowercase sign on the door.
+764	Bill Withers	Your soul playlist is a warm cup of sunshine at exactly the right volume.
+765	Alan Jackson	Your country songs could teach your cowboy hat how to slow dance.
+766	Destiny's Child	Your R&B harmonies have already predicted your destiny: another repeat.
+767	Kenny Chesney	Your country beach playlist is wearing flip-flops to every meeting.
+768	AURORA	Your ethereal pop collection has discovered a solar phenomenon in your feelings.
+769	UZI	Your rap playlist uses three letters and a full-size subwoofer.
+770	Eden Muñoz	Your regional Mexican playlist turned a romantic message into an anthem.
+771	Sublime	Your ska playlist is sublime, and your plants are starting to agree.
+772	Cheat Codes	Your EDM playlist has cheated the game and still won't stop dancing.
+773	Lazza	Your Italian trap playlist has a piano in the middle of a sports car.
+774	Tyla	Your pop playlist is watering your dance floor with an irresistible groove.
+775	Gzuz	Your German rap's spelling test has been replaced with a bass test.
+776	Robbie Williams	Your playlist is entertaining everyone, including the disappointed dog next door.
+777	Marracash	Your Italian rap soundtrack wears exceptionally polished shoes.
+778	Hungria	Your rap playlist has borrowed an entire country for a stage name.
+779	Van Morrison	Your playlist has a Belfast soul and a very serious refusal to skip ballads.
+780	Breaking Benjamin	Your rock playlist has been trying to repair Benjamin for several albums.
+781	Ufo361	Your German trap playlist is an unidentified flying beat at 361 RPM.
+782	Devi Sri Prasad	Your film soundtrack has devoted three initials to enormous party energy.
+783	Mike Posner	Your playlist went on a very reflective walk and brought a guitar.
+784	Lil Mosey	Your trap hooks have the sound of a very sunny summer day.
+785	Canserbero	Your Venezuelan rap playlist has enough thoughtful verses to fill a notebook.
+786	Van Halen	Your guitar has been tapping faster than your fingers can type.
+787	Stormzy	Your grime playlist delivers a storm warning in a really well-timed verse.
+788	The Fray	Your piano rock soundtrack is trying to save your life at karaoke.
+789	Eric Clapton	Your guitar playlist has a slow hand and absolutely no rush.
+790	EJAE	Your pop playlist has four capital letters and a very precise hook.
+791	Kid Ink	Your rap playlist spent the ink budget on beats instead of paperwork.
+792	La Oreja de Van Gogh	Your Spanish pop soundtrack has commandeered one famous painter's ear.
+793	Ruth B.	Your piano-pop playlist sounds like a fairy tale with feelings.
+794	Shilpa Rao	Your soundtrack has hired a vocalist who makes every scene feel cinematic.
+795	Yan Block	Your Latin urban playlist has drawn up its own bass-heavy city block.
+796	Birdy	Your piano playlist has tiny wings and enormous feelings.
+797	Jay Chou	Your Mando-pop playlist has a piano that refuses to stick to one genre.
+798	Sorriso Maroto	Your Brazilian pagode playlist's smile is becoming mischievous.
+799	Dido	Your playlist is so quietly chilled that it could lower the thermostat.
+800	Shania Twain	Your country-pop playlist has a very Canadian amount of confidence.
+801	Shiva	Your Italian rap playlist has summoned a very busy bass line.
+802	Hikaru Utada	Your pop soundtrack is giving your game console main-character feelings.
+803	Neha Kakkar	Your Hindi pop playlist has a dance hook for every wedding reception.
+804	Rise Against	Your punk playlist rose against the alarm clock and lost.
+805	Mainstreet	Your playlist is driving down Mainstreet with the windows open.
+806	KISS	Your air guitar has a platform boot and an entire makeup kit.
+807	PLK	Your French rap playlist has efficiently compressed its name to three letters.
+808	Lil Skies	Your rapper's skies may be little, but the bass isn't.
+809	Lil Pump	Your playlist's pumps have filled the entire room with bass.
+810	Simon & Garfunkel	Your folk duo has turned quiet into a highly successful soundtrack.
+811	LUCKI	Your rap playlist turned good luck into a prop for its melancholy.
+812	Carrie Underwood	Your country-power ballad refuses to be sung quietly.
+813	MC Meno K	Your Brazilian funk playlist has very compact initials and a long party.
+814	Yuridia	Your Mexican ballads are having a very dramatic vocal moment.
+815	Prince	Your playlist has invested heavily in purple wardrobe choices.
+816	Jorja Smith	Your soul playlist is the coolest person in a room full of mood lights.
+817	Chayanne	Your Latin pop soundtrack has been dancing since the last century.
+818	Asake	Your Afrobeats playlist wears its confidence like a designer outfit.
+819	Diego & Victor Hugo	Your Brazilian country duo has reserved two microphones for the heartbreak.
+820	Gente De Zona	Your Latin party music now has a designated zone in every room.
+821	Carlos Rivera	Your romantic playlist has a voice built for a much larger stage.
+822	Mc Lele JP	Your Brazilian funk playlist woke up and chose choreography.
+823	i-dle	Your K-pop playlist put parentheses around its identity and still owned it.
+824	Rahat Fateh Ali Khan	Your qawwali playlist holds notes longer than your computer holds a charge.
+825	Intocable	Your norteño romantic playlist is literally untouchable when the accordion joins in.
+826	Hillsong UNITED	Your worship playlist has successfully assigned harmony to the whole room.
+827	MC Tuto	Your Brazilian funk playlist has been authorized by the Tuto department.
+828	Doechii	Your rap playlist has more theatrical entrance lines than a school play.
+829	KayBlack	Your Brazilian trap playlist is wearing a sleek monochrome outfit.
+830	Vairamuthu	Your movie lyrics are doing very serious emotional work behind the chorus.
+831	Amit Trivedi	Your film playlist has arranged a whole musical journey for the commute.
+832	Sido	Your German rap playlist used four characters and spent the savings on beats.
+833	WILLOW	Your alternative pop playlist has enough branches to become a whole genre tree.
+834	Kevin Kaarl	Your Mexican indie folk has brought a soft guitar to a very sad appointment.
+835	alt-J	Your playlist is pressing Alt-J and hoping the next chord is a shortcut.
+836	Shinedown	Your rock playlist is determined to shine despite the heavy breakdown.
+837	Jeremy Zucker	Your bedroom pop has typed a very long feelings message and not sent it.
+838	Kishore Kumar	Your classic film playlist has upgraded nostalgia into a masterclass in singing.
+839	3 Doors Down	Your guitar rock has installed three doors and an emotional lock.
+840	Sam Hunt	Your country-pop playlist has the cadence of a text message from a pickup truck.
+841	Alvaro Diaz	Your Latin rap playlist has a very precise creative moodboard.
+842	REI AMI	Your alternative playlist has asked for all caps to express the attitude.
+843	Alex Rose	Your Latin pop soundtrack has roses and a genuinely persistent bass line.
+844	j-hope	Your K-pop playlist insists on remaining hopeful at dance rehearsal.
+845	Sigala	Your house playlist has turned summer into a recurring appointment.
+846	Imanbek	Your producer playlist can make one remix last a whole road trip.
+847	DJ Nelson	Your reggaeton playlist put Nelson in charge of the dance floor.
+848	Wham!	Your holiday pop has acquired an exclamation point and a festive monopoly.
+849	Ghost	Your metal playlist has a theatrical pope and an impressive fog budget.
+850	G. V. Prakash	Your film soundtrack turned three initials into a full song-and-dance department.
+851	Nat King Cole	Your jazz playlist requires a tuxedo just to make toast.
+852	Werenoi	Your French rap playlist has been running at midnight with the bass turned up.
+853	Joey Bada$$	Your playlist has censored its own stage name more creatively than you.
+854	Rudimental	Your bass music has put on a very rudimental marching drum uniform.
+855	back number	Your Japanese rock playlist is numbering its feelings backwards.
+856	RÜFÜS DU SOL	Your electronic playlist is a sunset with an extremely serious umlaut.
+857	Sabaton	Your metal playlist contains more historical footnotes than your textbooks.
+858	CeeLo Green	Your soul-pop playlist has color-coded its big singalong chorus.
+859	Falling In Reverse	Your playlist is falling in reverse and the guitar has no brakes.
+860	Gustavo Mioto	Your Brazilian country playlist assigned the heartbreak to a duet specialist.
+861	Missy Elliott	Your rap playlist is working it with a futuristic wardrobe.
+862	Kenshi Yonezu	Your Japanese pop soundtrack has drawn the emotional climax in perfect detail.
+863	Los Enanitos Verdes	Your rock playlist has little green men operating the guitar pedals.
+864	Himesh Reshammiya	Your Bollywood soundtrack has supplied a vocal hook to every dramatic close-up.
+865	Dadju	Your French-language pop has a big-brother-sized supply of smooth melodies.
+866	Dermot Kennedy	Your Irish pop playlist is turning every minor inconvenience into an arena anthem.
+867	Sting	Your playlist has a sting in the bass line and a very refined chorus.
+868	Murilo Huff	Your country playlist has put a romantic guitar behind another sad evening.
+869	Booba	Your French rap playlist chose a stage name that sounds like a very confident bass hit.
+870	Rage Against The Machine	Your angry playlist has scheduled a protest against the volume limiter.
+871	Sum 41	Your pop-punk playlist can count to forty-one, but never skips the chorus.
+872	Electric Light Orchestra	Your orchestra is electric, yet you still insist on turning it up manually.
+873	CNCO	Your Latin boy-band harmonies have formed a five-person dance department.
+874	Denzel Curry	Your rap playlist has seasoned the beat with extra lyrical heat.
+875	Jere Klein	Your Chilean urban playlist has acquired a very enthusiastic kick drum.
+876	Kim Petras	Your hyperpop playlist wears glitter to the pharmacy.
+877	Sufjan Stevens	Your indie-folk playlist could make a seven-minute song about your street.
+878	Young Dolph	Your Memphis rap playlist is still impressively confident about the aux cord.
+879	Mau y Ricky	Your pop duet has two microphones and one permanent summer.
+880	Sean Kingston	Your island-pop playlist has made your whole morning feel like a holiday.
+881	Roxette	Your pop-rock playlist has spent its entire hair budget on the chorus.
+882	Dilsinho	Your pagode playlist thinks every heartbreak deserves a sunny harmony.
+883	a-ha	Your synth-pop playlist keeps exclaiming at its own perfect high note.
+884	Beach House	Your dream-pop playlist brought the entire beach house to a small apartment.
+885	Jay Rock	Your rap playlist has polished the rock into a confident rhyme.
+886	Elley Duhé	Your electronic-pop playlist has a very dramatic accent on its final beat.
+887	Chinmayi	Your film soundtrack's vocals make even a walk to the mailbox sound cinematic.
+888	Bing Crosby	Your holiday playlist is wearing a vintage sweater before December.
+889	Jesús Adrián Romero	Your spiritual soundtrack has converted the living room into a singalong.
+890	David Bisbal	Your Spanish pop has booked a very enthusiastic televised dance break.
+891	Dimitri Vegas & Like Mike	Your DJ duo needs two full names to describe one enormous drop.
+892	AUDREY NUNA	Your alt-pop playlist has put a very stylish capital-letter sign on the door.
+893	Bronco	Your regional Mexican playlist brought a whole bronco to the ballroom.
+894	Tiakola	Your French urban playlist is giving a melodic tour of the night streets.
+895	BONES	Your playlist's skeleton aesthetic somehow still feels cozy.
+896	Kylie Minogue	Your disco-pop playlist has officially achieved dance-floor royalty.
+897	The White Stripes	Your two-person rock band sounds like it needs a much larger garage.
+898	ATEEZ	Your K-pop playlist is preparing for an arena-sized pirate expedition.
+899	Mary J. Blige	Your R&B playlist has soul, drama and a full box of tissues.
+900	Olly Alexander (Years & Years)	Your synth-pop playlist has been counting the years twice.
+901	Bradley Cooper	Your soundtrack believes every amateur karaoke duet deserves an Oscar.
+902	Gazo	Your French drill playlist has got its foot permanently on the gas.
+903	Juan Magán	Your electrolatino playlist has one more summer party than your calendar.
+904	Odetari	Your hyperpop playlist describes the laws of physics as optional.
+905	Guilherme & Benuto	Your Brazilian country duets have established a very efficient heartbreak partnership.
+906	HUNTR/X	Your fictional pop group has gone from demon hunting to an actual music takeover.
+907	Djo	Your indie-pop playlist is wearing a stylish seventies disguise.
+908	Cardenales De Nuevo León	Your norteño playlist has acquired a full flock of cardinals and an accordion.
+909	Mc Kevin	Your Brazilian funk playlist has an impressive number of late-night bass lines.
+910	Ella Mai	Your R&B playlist has a very smooth voice and a strict no-early-bedtime policy.
+911	Stephen Sanchez	Your pop crooner has taken the fifties out of retirement.
+912	Sleep Token	Your playlist has an anonymous cult, a prog-metal breakdown and a dedicated bedtime ritual.
+913	Kapo	Your Latin pop playlist brought a tropical breeze to your desktop chair.
+914	Idina Menzel	Your soundtrack has two modes: ordinary snow and a spectacular vocal avalanche.
+915	Ciara	Your R&B playlist has its own choreographer and a much better waist-level camera.
+916	Joyner Lucas	Your rap playlist brought a whole dramatic story to a three-minute beat.
+917	Ashanti	Your early-2000s R&B playlist knows exactly how to harmonize a breakup.
+918	Volbeat	Your metal playlist combines rockabilly and heavy riffs like a very loud jukebox.
+919	YUNGBLUD	Your punk-pop playlist is making teenage rebellion into a renewable resource.
+920	L7NNON	Your Brazilian rap playlist swapped letters for numbers and somehow got cooler.
+921	Tego Calderón	Your reggaeton queue keeps asking for a full old-school dance break.
+922	Dímelo Flow	Your producer playlist wants you to speak to the flow, not the manager.
+923	BLOK3	Your Turkish rap playlist put a three at the end for extra bass.
+924	Bethel Music	Your worship playlist has invited the entire room to sing one more chorus.
+925	Joel Corry	Your house-pop playlist is supplying a gym-sized chorus to the couch.
+926	Brray	Your Puerto Rican urban playlist has brought a particularly nimble flow.
+927	M83	Your synth playlist turned a galaxy into a neon coming-of-age montage.
+928	Kany García	Your Latin singer-songwriter collection has a designated spot for complicated feelings.
+929	Simone Mendes	Your Brazilian country-pop playlist has become a one-woman heartbreak choir.
+930	Rvssian	Your dancehall producer playlist is adding passport stamps to the bass line.
+931	SCH	Your French rap playlist has shortened its name to leave room for the beat.
+932	Toby Fox	Your indie-game soundtrack has decided that even menus deserve a leitmotif.
+933	Amaal Mallik	Your Bollywood soundtrack has supplied another piano-led romantic moment.
+934	Los Dareyes De La Sierra	Your sierreño playlist brought a mountain full of guitars to the living room.
+935	MC Hariel	Your Brazilian rap playlist is keeping its microphone under a very bright streetlight.
+936	Riley Green	Your country playlist has upgraded the green room to a rural backyard.
+937	Lvbel C5	Your Turkish rap playlist arrived with a five in the name and ten levels of bass.
+938	Marilyn Manson	Your goth-industrial playlist thinks the bathroom mirror should have dramatic lighting.
+939	Cristian Castro	Your Spanish ballads have found exactly how much vibrato your walls can withstand.
+940	MC PH	Your Brazilian funk playlist has two letters and a whole venue's energy.
+941	J Alvarez	Your Latin urban playlist knows exactly when the bass should make its entrance.
+942	De La Rose	Your Latin pop playlist is putting a rose on every emotional dance break.
+943	Malcolm Todd	Your indie-soul playlist has very suspiciously cool thrift-store energy.
+944	Mötley Crüe	Your glam-metal playlist has enough umlauts and hairspray to affect the weather.
+945	Sidhu Moose Wala	Your Punjabi rap playlist owns more confident car-stereo moments than your vehicle does.
+946	Gabry Ponte	Your Italian dance playlist is building another festival out of synths.
+947	Bad Gyal	Your dancehall-pop playlist has announced itself as bad and immediately sounded excellent.
+948	DNCE	Your dance-rock playlist has dropped a vowel and gained a dance floor.
+949	Boyce Avenue	Your acoustic covers playlist is a three-person guitar department.
+950	Los Dos Carnales	Your norteño duo has made two voices sound like an entire family reunion.
+951	Hariharan	Your soundtrack can summon an entire classical concert with one vocal phrase.
+952	Normani	Your pop-R&B playlist has arrived with the choreography already perfected.
+953	PEDRO SAMPAIO	Your Brazilian DJ playlist insists the caps lock key is a percussion instrument.
+954	Sexyy Red	Your rap playlist has taken a bold approach to both its name and the bass knob.
+955	Jordan Davis	Your country playlist is wearing a carefully selected flannel for its emotional climax.
+956	Axwell	Your house playlist uses one less member and still sounds like a festival.
+957	Ayra Starr	Your Afropop playlist is a rising star with an extremely effective dance hook.
+958	SAINt JHN	Your stage name has two different spellings for the same amount of swagger.
+959	All Time Low	Your pop-punk playlist has convinced itself every Friday is a school dance.
+960	Willie Nelson	Your guitar playlist has a bandana, a road trip and not a single deadline.
+961	Santana	Your Latin rock playlist thinks every chorus deserves a guitar injection.
+962	Lauana Prado	Your Brazilian country playlist has put the heartbreak on a very melodic schedule.
+963	Jaani	Your Punjabi soundtrack has made the lyric sheet into a love letter.
+964	Supernova Ent	Your hip-hop playlist has declared itself a cosmic event.
+965	Mari Fernandez	Your Brazilian country-pop playlist is a singalong in exceptionally bright cowboy boots.
+966	Keith Urban	Your country playlist may be urban by name, but the guitar is packing a hat.
+967	Luan Pereira	Your Brazilian country queue has gone full dance-floor rodeo.
+968	ANAVITÓRIA	Your acoustic-pop duo has made two perfectly blended voices into a blanket.
+969	DMX	Your rap playlist barks louder than your notification sounds.
+970	Luar La L	Your Latin trap soundtrack refuses to leave the party early.
+971	Sezen Aksu	Your Turkish pop playlist has written the emotional history of an entire evening.
+972	Sin Bandera	Your romantic duo has no flag but a very recognizable harmony.
+973	Sachet Tandon	Your film soundtrack has a two-person vocal department for every big scene.
+974	Apache 207	Your German rap playlist is hovering over your speakers like a helicopter.
+975	La Adictiva	Your banda playlist is named addictive, which makes the repeat count a bit suspicious.
+976	Jimi Hendrix	Your air guitar tried to set itself on fire and settled for feedback.
+977	John Lennon	Your playlist is imagining a whole alternate world instead of answering emails.
+978	Los Invasores De Nuevo León	Your norteño collection has invaded the kitchen with a very accomplished accordion.
+979	Bailey Zimmerman	Your country-rock playlist feels like a breakup delivered at motorway speed.
+980	Cali Y El Dandee	Your Latin pop duo has two names and approximately one endless summer.
+981	B Praak	Your Punjabi ballads have commissioned a professional heartbreak vocalist.
+982	Pedro Capó	Your tropical-pop playlist brought a palm tree to your work desk.
+983	Zendaya	Your pop soundtrack has a red carpet, a dance rehearsal and impeccable posture.
+984	Aretha Franklin	Your soul playlist has taught the volume knob a little respect.
+985	Jon Z	Your Latin rap playlist chose the last letter of the alphabet and a lot of bass.
+986	Carla Morrison	Your indie-pop soundtrack has recorded an extremely pretty emotional sigh.
+987	Ado	Your Japanese pop playlist had a dramatic vocal transformation halfway through breakfast.
+988	Silk Sonic	Your retro-soul duo has the smoothness of a very expensive silk shirt.
+989	Conjunto Primavera	Your regional Mexican playlist has declared that spring is a year-round ballad.
+990	EXO	Your K-pop playlist is auditioning for an intergalactic boy-band mission.
+991	Mother Mother	Your indie-rock playlist has two mothers and a very anxious guitar.
+992	K. S. Chithra	Your film music playlist can make a whole orchestra reconsider its vocal range.
+993	Ice Spice	Your rap playlist has enough chill and seasoning to improve an ordinary lunch.
+994	Gloria Trevi	Your Latin pop has enrolled in a highly energetic dance and drama academy.
+995	Tony Dize	Your reggaeton playlist is keeping a romantic chorus on a permanent retainer.
+996	PNAU	Your electronic playlist has made four letters sound like a whole summer festival.
+997	Boney M.	Your disco playlist thinks a history lesson needs elaborate dance moves.
+998	Sebastian Ingrosso	Your house soundtrack has booked another Swedish festival finale.
+999	Thiaguinho	Your Brazilian pagode soundtrack turned a group singalong into cardio.
+1000	Ezhel	Your Turkish rap playlist has packed a very melodic late-night punch.
+0	Kenny G	Your music library sounds like a dental office with an excellent budget.
+0	The Mars Volta	Even your casual listening requires a degree in mathematics and a minor in existentialism.
+0	Devin Townsend	Apparently one wall of sound wasn't structurally sufficient.
+0	Devin Townsend Project	Your headphones are carrying out a multi-phase civil engineering project in sound.
+0	The Devin Townsend Band	Your wall of sound has hired additional contractors.
+0	Dream Theater	You don't listen to songs. You attend seminars with guitar solos.
+0	Veil of Maya	Your time signature is being held together by industrial-grade velcro.
+0	Lacuna Coil	Your eyeliner budget just got approved for another gothic chorus.
+0	Coheed and Cambria	You wanted a playlist and accidentally enrolled in a science-fiction literature course.
+0	Closure in Moscow	Your prog playlist has acquired a flamboyant passport and no interest in conventional song structure.
+0	Periphery	Your guitar has seven strings, fourteen plugins and one very serious opinion about djent.
+0	TesseracT	Your songs exist in four dimensions. The rhythm section is in five.
+0	Animals as Leaders	Your instrumental playlist is doing differential equations on a fretboard.
+0	Meshuggah	You tried to count to four. The drummer filed a formal objection.
+0	Opeth	Your acoustic folk evening has abruptly become a death metal seminar.
+0	Tool	Your favorite time signature is a Fibonacci sequence with trust issues.
+0	Porcupine Tree	The tree has approximately seventeen layers of guitar tone and one existential crisis.
+0	Steven Wilson	Your sad music is available in stereo, surround sound and a twelve-page essay about sound quality.
+0	Rush	Your favorite bassist has given your amplifier imposter syndrome.
+0	Gojira	Your heavy playlist has become an environmental impact statement with riffs.
+0	Mastodon	Your prehistoric playlist has evolved into a concept album about literally everything.
+0	Lamb of God	Your lamb has an unexpectedly aggressive rhythm section.
+0	Pantera	Your air guitar has made a very loud reservation in a Dallas-area garage.
+0	At the Drive-In	Your playlist went to a drive-in and returned with a charismatic progressive rock revolution.
+0	Circa Survive	Your headphones have acquired a falsetto and a very pretty existential crisis.
+0	The Dear Hunter	You bought a rock album and left with a six-act theatrical production.
+0	Haken	Your playlist has a keyboard solo longer than the train ride it was supposed to soundtrack.
+0	Between the Buried and Me	You can't tell whether the song ended or the jazz interlude has begun.
+0	Protest the Hero	Your drummer and guitarist are both protesting the concept of easy practice.
+0	The Dillinger Escape Plan	Your mathcore playlist has a safety plan for the safety plan.
+0	Leprous	Your progressive metal playlist makes odd meters sound like the most natural thing in the world. Suspicious.
+0	Riverside	Your riverbank has a moody synthesizer and an album-length weather report.
+0	King Crimson	Your playlist has a royal court and a rhythm section that refuses to explain itself.
+0	Yes	Your songs say yes to every possible keyboard solo.
+0	Genesis	Your progressive rock playlist has enough characters to justify a cast list.
+0	Jethro Tull	Your flute has been granted full rock-star privileges.
+0	Frank Zappa	Your playlist is testing whether the conductor knows what a time signature is.
+0	Mahavishnu Orchestra	Your jazz-fusion playlist has hired an advanced mathematics tutor.
+0	Chick Corea	Your piano playlist is asking the guitarist to keep up.
+0	Miles Davis	Your jazz playlist has gone through five artistic eras while you were making coffee.
+0	John Coltrane	Your saxophone has discovered several previously undisclosed dimensions.
+0	Pat Metheny	Your jazz guitar is smoother than your home network's uptime.
+0	Herbie Hancock	Your jazz playlist knows that funk is a very serious academic subject.
+0	Steely Dan	You spent three hours adjusting the speaker position to appreciate a two-second guitar lick.
+0	Yanni	Your dinner playlist has a full orchestra and access to the Acropolis.
+0	Enigma	Your ambient playlist has mysterious chanting and a very expensive spa membership.
+0	Vangelis	Your thermostat adjustment now feels like the climactic scene of a science-fiction epic.
+0	Brian Eno	You bought headphones to listen attentively to the music designed not to demand attention.
+0	Jean-Michel Jarre	Your synth collection has a laser-show permit and more cables than your data center.
+0	Aphex Twin	Your playlist sounds like a synthesizer has learned how to be mischievous.
+0	Boards of Canada	Your nostalgia arrived on a slightly haunted educational videotape.
+0	Nine Inch Nails	Your industrial playlist could probably repair the shelf it just shook off the wall.
+0	Ministry	Your metal playlist has a full industrial procurement department.
+0	Type O Negative	Your gothic playlist has a bass voice deep enough to trigger the subwoofer's existential crisis.
+0	A Perfect Circle	Your favorite shape has a beautifully haunting chorus and seventeen effects pedals.
+0	Puscifer	Your playlists don't have genres, they have Maynard's increasingly peculiar side projects.
+0	The Ocean	Your post-metal albums require a geology textbook and a diving certificate.
+0	Cynic	Your death metal playlist studied jazz in its spare time.
+0	Death	Your metal playlist has discovered that brutality and technical proficiency can be roommates.
+0	Emperor	Your black-metal playlist has an entire imaginary castle and a symphonic keyboard.
+0	Dimmu Borgir	Your black-metal soundtrack hired a choir and a fog machine with overtime.
+0	Cradle of Filth	Your gothic metal playlist has a vampire wardrobe and a professional narrator.
+0	Nightwish	Your symphonic metal playlist has a full orchestra and more plot than your TV subscription.
+0	Epica	Your metal playlist has a choir, a philosophy degree and an entirely reasonable blast beat.
+0	Within Temptation	Your symphonic metal playlist has drama enough to soundtrack the opening credits of your shopping trip.
+0	Symphony X	Your guitar playlist requires both advanced music theory and a medieval quest log.
+0	Queensrÿche	Your playlist has an umlaut, a high note and a surprisingly elaborate conspiracy plot.
+0	Fates Warning	Your progressive metal playlist warned you about the time signatures. You clicked play anyway.
+0	Ayreon	You wanted a song. Now you're following a science-fiction timeline and twelve vocalists.
+0	Mr. Bungle	Your genre dropdown has resigned in protest.
+0	Faith No More	Your genre labels are no longer trustworthy and your bass line suspects Mike Patton.
+0	Primus	Your playlist's bass has more main-character energy than the singer.
+0	Buckethead	Your favorite guitarist has a bucket, a mask and approximately six thousand albums.
+0	Jean-Luc Ponty	Your jazz violin has been issued an electric guitar's workload.
+0	Weather Report	Your jazz fusion forecast is partly bass with a chance of impossible solos.
+0	John Petrucci	Your metronome has filed an unsafe-working-conditions complaint.
+0	Joe Satriani	Your playlist practices guitar even when you don't.
+0	Steve Vai	Your guitarist can express more with a bend than you can with a paragraph.
+0	CHON	Your guitar instrumental sounds like a happy math problem at the beach.
+0	Polyphia	Your guitar has reorganized the entire definition of a riff.
+0	Dance Gavin Dance	Your playlist told Gavin to dance and never explained the time signature.
+0	Hail the Sun	Your post-hardcore playlist gave the drummer the microphone and expected normal results.
+0	Thank You Scientist	Your prog band has a horn section and enough lab notes to justify the name.
+0	Elder	Your heavy psychedelic playlist has aged into a very patient riff.
+0	Baroness	Your metal playlist has a wonderful color-coded filing system and huge riffs.
+0	Sleep	Your stoner metal playlist has been going slowly enough that you've actually had time for a nap.
+0	High on Fire	Your riff has plenty of heat and insufficient regard for the volume knob.
+0	Killswitch Engage	Your playlist engaged the switch from crushing riff to immaculate clean chorus.
+0	Trivium	Your metal riff has three paths and every single one leads to the chorus.
+0	As I Lay Dying	Your playlist takes its bleak stage name much more seriously than your gym routine.
+0	In Flames	Your melodic death metal playlist has a fire extinguisher next to the guitar amp.
+0	Arch Enemy	You found Audrune on Arch and immediately gave its enemy the aux cable.
+0	Dark Tranquillity	Your playlist has a peaceful name and guitar tone that begs to differ.
+0	Soilwork	Your Swedish metal collection wants to know why you haven't finished the garden.
+0	Fear Factory	Your industrial metal playlist has automated the production of aggressive palm muting.
+0	Sepultura	Your groove-metal playlist sounds like a whole percussion department escaped.
+0	Slayer	Your thrash playlist dismisses every tempo below caffeinated.
+0	Megadeth	Your guitar riff has more notes than your keyboard has keys.
+0	Anthrax	Your thrash playlist has discovered that aggressive music and a sense of humor can coexist.
+0	Testament	Your thrash playlist has given the guitar solo a sworn statement.
+0	Exodus	Your riff has a mass migration plan for the volume knob.
+0	Thirty Seconds to Mars	Your playlist is thirty seconds from embarking on a dramatic arena anthem.
+0	Spencer Sotelo	Your prog-metal vocalist changes register faster than you change workspaces.
+0	Insomnium	Your melodic death metal playlist makes even a sunny morning feel beautifully overcast.
+0	The Contortionist	Your time signature is doing stretches before every chorus.
+0	Plini	Your guitar tone is so tasteful that your effects pedals feel underdressed.
+0	Unprocessed	Your signal chain has several plugins that would like to dispute the name.
+0	Spiritbox	Your playlist has an ethereal vocal and a breakdown capable of relocating furniture.
+0	Bad Omens	Your metalcore playlist has taken its bad omen and turned it into a very catchy chorus.
+0	Architects	Your breakdown is structurally sound, unlike your cable management.

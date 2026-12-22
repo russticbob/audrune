@@ -1,3 +1,4 @@
+use crate::equalizer::{Control, Equalized, Settings};
 use std::{
     cell::RefCell,
     collections::VecDeque,
@@ -153,6 +154,7 @@ pub struct AudioPlayer {
     current_path: Option<PathBuf>,
     sample_rate: AtomicU32,
     spectrum: RefCell<Spectrum>,
+    equalizer: Arc<Control>,
     samples: Arc<Mutex<VecDeque<f32>>>,
 }
 
@@ -168,6 +170,7 @@ impl AudioPlayer {
             current_path: None,
             sample_rate: AtomicU32::new(44100),
             spectrum: RefCell::new(Spectrum::new()),
+            equalizer: Arc::new(Control::new(Settings::load())),
             samples: Arc::new(Mutex::new(VecDeque::with_capacity(VISUALIZER_SAMPLES))),
         })
     }
@@ -182,7 +185,7 @@ impl AudioPlayer {
         self.sample_rate
             .store(source.sample_rate().get(), Ordering::Relaxed);
         self.player.append(SampleTap {
-            source,
+            source: Equalized::new(source, self.equalizer.clone()),
             samples: self.samples.clone(),
             pending: Vec::with_capacity(256),
             frame_sum: 0.0,
@@ -228,7 +231,7 @@ impl AudioPlayer {
         self.sample_rate
             .store(source.sample_rate().get(), Ordering::Relaxed);
         self.player.append(SampleTap {
-            source,
+            source: Equalized::new(source, self.equalizer.clone()),
             samples: self.samples.clone(),
             pending: Vec::with_capacity(256),
             frame_sum: 0.0,
@@ -245,6 +248,14 @@ impl AudioPlayer {
         }
 
         Ok(())
+    }
+
+    pub fn eq_settings(&self) -> Settings {
+        self.equalizer.get()
+    }
+
+    pub fn set_eq(&self, settings: Settings) {
+        self.equalizer.set(settings);
     }
 
     pub fn toggle_pause(&self) {

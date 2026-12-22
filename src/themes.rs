@@ -19,6 +19,16 @@ pub const THEMES: &[Theme] = &[
         gauge: Color::Rgb(23, 23, 25),
     },
     Theme {
+        name: "GOSTARS",
+        // Victory Green is the primary frame color, with a brighter tint
+        // for highlighted text so it stays readable against true black.
+        accent: Color::Rgb(76, 190, 139),
+        border: Color::Rgb(0, 104, 71),
+        text: Color::Rgb(255, 255, 255),
+        muted: Color::Rgb(190, 190, 190),
+        gauge: Color::Rgb(0, 50, 34),
+    },
+    Theme {
         name: "Tokyo Night",
         accent: Color::Rgb(125, 207, 255),
         border: Color::Rgb(187, 154, 247),

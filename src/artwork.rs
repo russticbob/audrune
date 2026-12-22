@@ -1,8 +1,19 @@
 //! Local-first album artwork resolution.
 use image::{DynamicImage, ImageReader, Limits};
 use lofty::{file::TaggedFileExt, picture::PictureType, probe::Probe};
-use std::{fs, io::Cursor, path::Path};
+use std::{
+    fs,
+    io::Cursor,
+    path::Path,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 
+const USER_AGENT: &str = concat!(
+    "Audrune/",
+    env!("CARGO_PKG_VERSION"),
+    " (https://github.com/russticbob/audrune)"
+);
 const MAX_BYTES: u64 = 20 * 1024 * 1024;
 
 fn decode(bytes: &[u8]) -> Option<DynamicImage> {
@@ -18,6 +29,10 @@ fn decode(bytes: &[u8]) -> Option<DynamicImage> {
     limits.max_alloc = Some(128 * 1024 * 1024);
     reader.limits(limits);
     Some(reader.decode().ok()?.thumbnail(1024, 1024))
+}
+
+pub fn load_file_from_bytes(bytes: &[u8]) -> Option<DynamicImage> {
+    decode(bytes)
 }
 
 pub fn load_file(path: &Path) -> Option<DynamicImage> {
@@ -203,9 +218,57 @@ fn search_terms(s: &str) -> String {
         .collect::<Vec<_>>()
         .join(" AND ")
 }
+// A quoted phrase lets MusicBrainz's analyzer handle apostrophes and other
+// punctuation. The word-based query remains a fallback for variant titles.
+fn search_queries(artist: &str, album: &str) -> [String; 2] {
+    [
+        format!(
+            "artist:{} AND release:{}",
+            quoted(artist.trim()),
+            quoted(album.trim())
+        ),
+        format!(
+            "artist:({}) AND release:({})",
+            search_terms(artist),
+            search_terms(album)
+        ),
+    ]
+}
+
+fn busy_delay(failures: u32, retry_after: Option<u64>) -> Duration {
+    let backoff = 10 * (1u64 << failures.saturating_sub(1).min(4));
+    Duration::from_secs(retry_after.unwrap_or(0).max(backoff))
+}
+
 #[cfg(test)]
 mod matching_tests {
     use super::*;
+    #[test]
+    fn exact_phrase_preserves_apostrophes() {
+        let queries = search_queries("Veil Of Maya", "The Common Man's Collapse");
+        assert_eq!(
+            queries[0],
+            r#"artist:"Veil Of Maya" AND release:"The Common Man's Collapse""#
+        );
+        assert!(queries[1].contains(r#""man" AND "s""#));
+        assert_eq!(
+            match_rank("The Common Man’s Collapse", "The Common Man's Collapse"),
+            Some(1)
+        );
+        assert_ne!(
+            search_queries("The Mars Volta", "De-Loused in the Comatorium")[0],
+            search_queries("The Mars Volta", "De-Loused in the Comatorium")[1]
+        );
+    }
+
+    #[test]
+    fn provider_backoff_respects_retry_after_without_hammering() {
+        assert_eq!(busy_delay(1, Some(1)).as_secs(), 10);
+        assert_eq!(busy_delay(2, Some(1)).as_secs(), 20);
+        assert_eq!(busy_delay(3, Some(60)).as_secs(), 60);
+        assert_eq!(busy_delay(50, None).as_secs(), 160);
+    }
+
     #[test]
     fn punctuation_variants_match() {
         assert_eq!(
@@ -236,59 +299,193 @@ fn error_kind(e: &ureq::Error) -> String {
         _ => "transport or protocol error".into(),
     }
 }
-pub fn fetch(artist: &str, album: &str) -> Result<Option<DynamicImage>, ()> {
-    if !online_enabled()
-        || artist.trim().is_empty()
-        || album.trim().is_empty()
-        || artist.to_lowercase().starts_with("unknown")
-        || album.to_lowercase().starts_with("unknown")
-    {
-        return Ok(None);
+/// A provider can defer requests without treating every album as a failure.
+#[derive(Debug, Clone, Copy)]
+pub enum FetchError {
+    Transient,
+    Deferred(Duration),
+}
+
+struct RequestGate {
+    next_request: Instant,
+    blocked_until: Option<Instant>,
+    busy_failures: u32,
+}
+
+impl RequestGate {
+    fn new() -> Self {
+        Self {
+            next_request: Instant::now(),
+            blocked_until: None,
+            busy_failures: 0,
+        }
     }
-    if let Some(img) = cached(artist, album) {
-        return Ok(Some(img));
+}
+
+pub struct ArtworkClient {
+    agent: ureq::Agent,
+    musicbrainz: Mutex<RequestGate>,
+    archive: Mutex<RequestGate>,
+}
+
+impl ArtworkClient {
+    pub fn new() -> Self {
+        Self {
+            agent: ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .timeout_connect(Some(Duration::from_secs(8)))
+                .timeout_recv_response(Some(Duration::from_secs(20)))
+                .timeout_recv_body(Some(Duration::from_secs(15)))
+                .timeout_global(Some(Duration::from_secs(30)))
+                .build()
+                .into(),
+            musicbrainz: Mutex::new(RequestGate::new()),
+            archive: Mutex::new(RequestGate::new()),
+        }
     }
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(12)))
-        .build()
-        .into();
-    let mut release_ids = Vec::<String>::new();
-    if let Some(id) = read_release_id(artist, album) {
-        diagnostic("Using cached MusicBrainz release ID");
-        release_ids.push(id);
-    } else {
-        let query = format!(
-            "artist:({}) AND release:({})",
-            search_terms(artist),
-            search_terms(album)
-        );
-        diagnostic("MusicBrainz search started");
-        let mut response = agent
-            .get("https://musicbrainz.org/ws/2/release/")
-            .header(
-                "User-Agent",
-                concat!(
-                    "Audrune/",
-                    env!("CARGO_PKG_VERSION"),
-                    " (https://github.com/russticbob/audrune)"
-                ),
-            )
-            .query("query", &query)
-            .query("fmt", "json")
-            .query("limit", "25")
-            .call()
-            .map_err(|e| {
-                diagnostic(&format!("MusicBrainz request failed: {}", error_kind(&e)));
-            })?;
-        diagnostic(&format!("MusicBrainz HTTP {}", response.status()));
+
+    // Gate each provider independently. Reuse the HTTP connection pool and
+    // respect request-start spacing even when two albums are being resolved.
+    fn request(
+        &self,
+        gate: &Mutex<RequestGate>,
+        provider: &str,
+        send: impl FnOnce(&ureq::Agent) -> Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+    ) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
+        let mut gate = gate.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
+        if let Some(until) = gate.blocked_until {
+            if until > now {
+                return Err(FetchError::Deferred(until.duration_since(now)));
+            }
+            gate.blocked_until = None;
+        }
+        std::thread::sleep(gate.next_request.saturating_duration_since(now));
+        if !online_enabled() {
+            return Err(FetchError::Deferred(Duration::ZERO));
+        }
+        let started = Instant::now();
+        gate.next_request = started + Duration::from_millis(1100);
+        let response = send(&self.agent).map_err(|e| {
+            diagnostic(&format!(
+                "{provider} request failed after {:.2}s: {}",
+                started.elapsed().as_secs_f64(),
+                error_kind(&e)
+            ));
+            FetchError::Transient
+        })?;
+        let status = response.status().as_u16();
+        diagnostic(&format!(
+            "{provider} HTTP {status} after {:.2}s",
+            started.elapsed().as_secs_f64()
+        ));
+        if status == 429 || status == 503 {
+            gate.busy_failures = gate.busy_failures.saturating_add(1);
+            let retry_after = response
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.parse::<u64>().ok())
+                .filter(|seconds| {
+                    Instant::now()
+                        .checked_add(Duration::from_secs(*seconds))
+                        .is_some()
+                });
+            let delay = busy_delay(gate.busy_failures, retry_after);
+            gate.blocked_until = Instant::now().checked_add(delay);
+            diagnostic(&format!("{provider} deferred for {}s", delay.as_secs()));
+            return Err(FetchError::Deferred(delay));
+        }
+        if status < 500 {
+            gate.busy_failures = 0;
+        }
+        Ok(response)
+    }
+
+    pub fn fetch(&self, artist: &str, album: &str) -> Result<Option<DynamicImage>, FetchError> {
+        if !online_enabled()
+            || artist.trim().is_empty()
+            || album.trim().is_empty()
+            || artist.to_lowercase().starts_with("unknown")
+            || album.to_lowercase().starts_with("unknown")
+        {
+            return Ok(None);
+        }
+        if let Some(img) = cached(artist, album) {
+            return Ok(Some(img));
+        }
+        // A cached release ID can bypass MusicBrainz entirely. If its cover
+        // disappears, continue with a fresh search in this same attempt.
+        let cached_id = read_release_id(artist, album);
+        if let Some(id) = cached_id.as_deref() {
+            diagnostic("Using cached MusicBrainz release ID");
+            if let Some(img) = self.fetch_cover(artist, album, id)? {
+                return Ok(Some(img));
+            }
+            remove_release_id(artist, album);
+        }
+        let release_ids = self.search(artist, album)?;
+        for id in release_ids {
+            if cached_id.as_deref() == Some(id.as_str()) {
+                continue;
+            }
+            if !online_enabled() {
+                return Ok(None);
+            }
+            write_release_id(artist, album, &id);
+            if let Some(img) = self.fetch_cover(artist, album, &id)? {
+                return Ok(Some(img));
+            }
+            remove_release_id(artist, album);
+        }
+        diagnostic("No matching cover");
+        Ok(None)
+    }
+
+    fn search(&self, artist: &str, album: &str) -> Result<Vec<String>, FetchError> {
+        for (index, query) in search_queries(artist, album).iter().enumerate() {
+            diagnostic(if index == 0 {
+                "MusicBrainz phrase search started"
+            } else {
+                "MusicBrainz normalized fallback search started"
+            });
+            let ids = self.search_query(artist, album, query)?;
+            if !ids.is_empty() {
+                return Ok(ids);
+            }
+        }
+        Ok(Vec::new())
+    }
+
+    fn search_query(
+        &self,
+        artist: &str,
+        album: &str,
+        query: &str,
+    ) -> Result<Vec<String>, FetchError> {
+        let mut response = self.request(&self.musicbrainz, "MusicBrainz", |agent| {
+            agent
+                .get("https://musicbrainz.org/ws/2/release/")
+                .header("User-Agent", USER_AGENT)
+                .query("query", query)
+                .query("fmt", "json")
+                .query("limit", "25")
+                .call()
+        })?;
+        if !response.status().is_success() {
+            return Err(FetchError::Transient);
+        }
         let data: serde_json::Value = response
             .body_mut()
             .with_config()
             .limit(2_000_000)
             .read_json()
-            .map_err(|_| ())?;
+            .map_err(|e| {
+                diagnostic(&format!("MusicBrainz body error: {}", error_kind(&e)));
+                FetchError::Transient
+            })?;
         let mut ranked = Vec::new();
-        for release in data["releases"].as_array().ok_or(())? {
+        for release in data["releases"].as_array().ok_or(FetchError::Transient)? {
             let title = release["title"].as_str().unwrap_or_default();
             let credits = release["artist-credit"]
                 .as_array()
@@ -315,57 +512,55 @@ pub fn fetch(artist: &str, album: &str) -> Result<Option<DynamicImage>, ()> {
             }
         }
         ranked.sort_by_key(|(rank, _)| *rank);
-        release_ids.extend(ranked.into_iter().map(|(_, id)| id));
+        let mut seen = std::collections::HashSet::new();
+        let release_ids: Vec<String> = ranked
+            .into_iter()
+            .map(|(_, id)| id)
+            .filter(|id| seen.insert(id.clone()))
+            .collect();
         diagnostic(&format!("Matched {} release candidates", release_ids.len()));
+        Ok(release_ids)
     }
-    for id in release_ids {
-        if !online_enabled() {
+
+    fn fetch_cover(
+        &self,
+        artist: &str,
+        album: &str,
+        id: &str,
+    ) -> Result<Option<DynamicImage>, FetchError> {
+        diagnostic("CAA front thumbnail request");
+        let mut res = self.request(&self.archive, "CAA", |agent| {
+            agent
+                .get(format!(
+                    "https://coverartarchive.org/release/{id}/front-500"
+                ))
+                .header("User-Agent", USER_AGENT)
+                .call()
+        })?;
+        if res.status().as_u16() == 404 {
             return Ok(None);
         }
-        write_release_id(artist, album, &id);
-        diagnostic(&format!("CAA request release {id}"));
-        let response = agent
-            .get(format!(
-                "https://coverartarchive.org/release/{id}/front-500"
-            ))
-            .header(
-                "User-Agent",
-                concat!(
-                    "Audrune/",
-                    env!("CARGO_PKG_VERSION"),
-                    " (https://github.com/russticbob/audrune)"
-                ),
-            )
-            .call();
-        let mut res = match response {
-            Ok(r) => {
-                diagnostic(&format!("CAA HTTP {}", r.status()));
-                r
-            }
-            Err(ureq::Error::StatusCode(404)) => {
-                diagnostic("CAA HTTP 404");
-                remove_release_id(artist, album);
-                continue;
-            }
-            Err(e) => {
-                diagnostic(&format!("CAA request failed: {}", error_kind(&e)));
-                return Err(());
-            }
-        };
+        if !res.status().is_success() {
+            return Err(FetchError::Transient);
+        }
         let bytes = res
             .body_mut()
             .with_config()
             .limit(MAX_BYTES)
             .read_to_vec()
-            .map_err(|_| ())?;
+            .map_err(|e| {
+                diagnostic(&format!("CAA body error: {}", error_kind(&e)));
+                FetchError::Transient
+            })?;
         let Some(img) = decode(&bytes) else {
-            continue;
+            diagnostic("CAA image could not be decoded");
+            return Ok(None);
         };
         if !online_enabled() {
             return Ok(None);
         }
         if let Some(p) = cache_path(artist, album) {
-            if fs::create_dir_all(p.parent().ok_or(())?).is_ok() {
+            if fs::create_dir_all(p.parent().ok_or(FetchError::Transient)?).is_ok() {
                 let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
                 if img.save_with_format(&tmp, image::ImageFormat::Png).is_ok() {
                     if fs::rename(&tmp, &p).is_ok() {
@@ -376,10 +571,8 @@ pub fn fetch(artist: &str, album: &str) -> Result<Option<DynamicImage>, ()> {
             }
         }
         diagnostic("Artwork retrieved");
-        return Ok(Some(img));
+        Ok(Some(img))
     }
-    diagnostic("No matching cover");
-    Ok(None)
 }
 
 pub fn clear_cache() -> std::io::Result<usize> {

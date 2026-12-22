@@ -1,10 +1,14 @@
 [package]
 name = "audrune"
-version = "0.8.2-rc2"
+version = "0.8.3-rc3"
 edition = "2024"
 license = "GPL-3.0-only"
 
 [dependencies]
+base64 = "0.22"
+flate2 = "1.1"
+libloading = "0.8.9"
+libc = "0.2"
 clap = { version = "4.6.7", features = ["derive"] }
 crossterm = "0.29.0"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
@@ -19,4 +23,8 @@ sha2 = "0.11.3"
 tokio = { version = "1.54.2", features = ["rt", "time", "macros", "sync"] }
 ureq = { version = "3.6.0", features = ["json"] }
 url = "2.5.9"
+unicode-width = "0.2.2"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[build-dependencies]
+cc = "1.10"

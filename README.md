@@ -12,7 +12,7 @@ AUDRUNE brings local music libraries, playlist management, playback queues, and 
 
 Built for Linux users who want control over their music without leaving the terminal.
 
-**Latest version: v0.8.2-rc2** · **License: GPLv3** · **Platform: Linux**
+**Latest version: v0.8.3-rc3** · **License: GPLv3** · **Platform: Linux**
 
 [Download AUDRUNE](https://github.com/russticbob/audrune/releases) · [Report a Bug](https://github.com/russticbob/audrune/issues) · [Source Code](https://github.com/russticbob/audrune)
 
@@ -28,6 +28,14 @@ AUDRUNE focuses on locally owned music, with no integrated storefronts, streamin
 
 The application is currently in release-candidate testing, with functional local music playback, library navigation, playlist support, and queue management.
 
+## What's new in RC3
+
+- Responsive spectrum rendering across narrow and ultrawide terminal windows.
+- More reliable album-art retrieval with provider-aware scheduling and album-specific retries.
+- Loss-aware ZIP importing with preserved bundled artwork and extras, plus optional original-download deletion.
+- Live ten-band equalizer with eight presets and persistent settings.
+- **GOSTARS**, a Victory Green, black and white theme (15 selectable themes total).
+
 ## Features
 
 - **Terminal-native interface:** A responsive TUI built with Ratatui.
@@ -37,11 +45,12 @@ The application is currently in release-candidate testing, with functional local
 - **Playback queue:** Manage upcoming tracks with automatic advancement.
 - **Shuffle and repeat:** Choose how your music plays.
 - **Playlists:** Create and manage `.m3u8` playlists.
-- **Now Playing:** View the current track, duration, playback progress, and a live audio spectrum visualizer.
+- **Now Playing:** View the current track, duration, playback progress, and a responsive live audio spectrum visualizer.
+- **Ten-band equalizer:** Live controls, eight presets, persistent custom gains and preamp.
 - **Linux desktop integration:** MPRIS support exposes playback controls, track metadata, position, and locally available album artwork to desktop media controls.
-- **14 selectable themes:** Live previews and persistent preferences.
+- **15 selectable themes:** Live previews and persistent preferences.
 - **Multiple library locations:** Add or remove directories, including external drives.
-- **Downloads importer:** Confirm imports of audio files and music ZIP archives.
+- **Downloads importer:** Confirm imports of audio files and music ZIP archives, preserve bundled cover art and extras, and choose whether to delete the original.
 - **Keyboard-first controls:** Navigate and control playback without a mouse.
 - **Included demo track:** Try AUDRUNE immediately, even without a music library.
 
@@ -54,7 +63,7 @@ Audrune checks embedded artwork, nearby cover files and its local cache before u
 
 Downloaded covers are cached in `$XDG_CACHE_HOME/audrune/artwork` (normally `~/.cache/audrune/artwork`). Disable art discovery and press **Shift+K** to clear downloaded covers. Original music files are never modified.
 
-RC2 adds the signature crimson Audrune theme, album-wide artwork retention, punctuation-tolerant release matching with exact matches preferred, and persistent MusicBrainz release-ID caching. Temporary provider failures use exponential retry delays from 60 seconds to 16 minutes; a successful response resets the failure counter. Unmatched albums are retried after an hour. Alternate release artwork may be selected. Optional diagnostics: `AUDRUNE_ART_DEBUG=1 audrune` (stderr).
+RC3 improves reliability with independent MusicBrainz and Cover Art Archive request pacing, a shared HTTP connection pool, deduplicated background artwork jobs, and per-album retry state. Temporary failures retry after 10, 20, 40, 80 and then 160 seconds; provider throttling is handled separately, including numeric Retry-After headers. A successful retrieval resets album retry state. Unmatched albums are retried after an hour. Album-wide artwork retention, punctuation-tolerant matching, and persistent release-ID caching remain in place. Alternate release artwork may differ from the original cover. Optional diagnostics: `AUDRUNE_ART_DEBUG=1 audrune` (stderr).
 
 Kitty is recommended for native image rendering. Compatible terminals may use Kitty, Sixel or iTerm2 graphics; other terminals use Unicode half-block rendering with lower fidelity. No external image overlay is required. Native rendering has been tested in Kitty.
 
@@ -81,7 +90,7 @@ Screenshots of the current library browser and Now Playing interface will be add
 
 ## Installation
 
-**Current release: v0.8.2-rc2**
+**Current release: v0.8.3-rc3**
 
 AUDRUNE currently targets **Linux x86-64**.
 
@@ -91,13 +100,13 @@ Download release packages from the [AUDRUNE GitHub Releases](https://github.com/
 
 For Arch Linux, CachyOS, EndeavourOS, and other compatible distributions, download:
 
-`audrune-0.8.2rc2-1-x86_64.pkg.tar.zst`
+`audrune-0.8.3rc3-1-x86_64.pkg.tar.zst`
 
 Open a terminal in your download directory:
 
 ```bash
 cd ~/Downloads
-sudo pacman -U ./audrune-0.8.2rc2-1-x86_64.pkg.tar.zst
+sudo pacman -U ./audrune-0.8.3rc3-1-x86_64.pkg.tar.zst
 ```
 
 Launch AUDRUNE:
@@ -113,13 +122,13 @@ Pacman handles the package's declared runtime dependencies.
 Download the DEB from the release page and install it:
 
 ```bash
-sudo apt install ./audrune_0.8.2~rc2_amd64.deb
+sudo apt install ./audrune_0.8.3.rc3_amd64.deb
 ```
 
 ### Fedora 43 (RPM)
 
 ```bash
-sudo dnf install ./audrune-0.8.2-0.1.rc2.x86_64.rpm
+sudo dnf install ./audrune-0.8.3-0.1.rc3.x86_64.rpm
 ```
 
 Both packages were built and installation-tested in CI. Desktop playback on these distributions remains to be tested.
@@ -130,19 +139,19 @@ For other compatible Linux distributions, use the portable archive or build from
 
 Download:
 
-`audrune-v0.8.2-rc2-linux-x86_64.tar.gz`
+`audrune-v0.8.3-rc3-linux-x86_64.tar.gz`
 
 Extract it:
 
 ```bash
 cd ~/Downloads
-tar -xzf audrune-v0.8.2-rc2-linux-x86_64.tar.gz
+tar -xzf audrune-v0.8.3-rc3-linux-x86_64.tar.gz
 ```
 
 Enter the extracted directory:
 
 ```bash
-cd audrune-v0.8.2-rc2-linux-x86_64
+cd audrune-v0.8.3-rc3-linux-x86_64
 ```
 
 Launch:
@@ -181,6 +190,7 @@ AUDRUNE can also be compiled directly from its source code.
 
 - Linux
 - A recent Rust toolchain and Cargo
+- A C compiler and standard build tools
 - ALSA development libraries
 - A working audio output device
 - A terminal with Unicode support; true-color support recommended
@@ -242,7 +252,7 @@ All packages target x86-64. Native package builds, installation and removal pass
 When a matching checksum file is available, verify your download before extracting it:
 
 ```bash
-sha256sum -c audrune-v0.8.2-rc2-linux-x86_64.tar.gz.sha256
+sha256sum -c audrune-v0.8.3-rc3-linux-x86_64.tar.gz.sha256
 ```
 
 A successful verification reports `OK`.
@@ -262,11 +272,11 @@ If you don't have any local music yet, AUDRUNE includes a demo track you can use
 
 Press **Shift+L** to manage locations. Use A to add a folder, arrows and Enter to browse, S to select the current folder, D to remove a location (without deleting music), and I to select the import destination. Offline locations are marked. Restart AUDRUNE to reload the library after changes.
 
-AUDRUNE checks ~/Downloads at startup and every five seconds for supported audio files and ZIP archives containing supported audio extensions. Files must have been unmodified for at least 30 seconds. Press Y to import, N to skip for this session, or I to ignore that full path permanently. Imports run in the background, organize tracks by artist and album metadata, and refresh the library after new tracks are added. Identical decoded audio in the destination album is skipped; distinct recordings are preserved. ZIPs with unsafe paths are rejected. A separate confirmation offers permanent deletion of fully processed audio-only downloads, including all-duplicate imports; N, Enter or Esc keeps the original. Archives with other entries are retained.
+AUDRUNE checks ~/Downloads at startup and every five seconds for supported audio files and ZIP archives containing supported audio extensions. Files must have been unmodified for at least 30 seconds. Press Y to import, N to skip for this session, or I to ignore that full path permanently. Imports run in the background, organize tracks by artist and album metadata, and refresh the library after new tracks are added. Identical decoded audio in the destination album is skipped; distinct recordings are preserved. ZIPs with unsafe paths are rejected. A separate confirmation offers permanent deletion after audio has been imported or recognized as duplicate, including ZIPs containing additional files. Recognized bundled cover art is stored alongside the album tracks without overwriting existing covers; assignable extras are preserved in an extras directory. If any entries cannot be imported, the confirmation warns that deleting the archive will lose them. Press Y to delete or N, Enter or Esc to keep the original. Failed audio imports never offer deletion.
 
 Current release-candidate limitations: duplicate detection is exact decoded-sample comparison within the destination album, not library-wide or perceptual. Existing libraries are not automatically reorganized. Library rescans are synchronous. Retained downloads may prompt again after restart, and the download age check is heuristic.
 
-Press B to browse themes, use arrows to preview, Enter to save, and Esc to cancel. Themes: Tokyo Night, Tokyo Afterglow, Crimson Noir, Nebula, Catppuccin Mocha, Nord, Gruvbox, Dracula, Glacier, Amber CRT, Green Phosphor, Whimsigoth and Frutiger Aero.
+Press B to browse themes, use arrows to preview, Enter to save, and Esc to cancel. Themes: Audrune, GOSTARS (Victory Green, black and white), Tokyo Night, Tokyo Afterglow, Crimson Noir, Nebula, Catppuccin Mocha, Nord, Gruvbox, Dracula, Glacier, Amber CRT, Green Phosphor, Whimsigoth and Frutiger Aero.
 
 CLI library options: `--add-library DIRECTORY`, `--remove-library DIRECTORY`, `--list-libraries`.
 
@@ -278,7 +288,7 @@ CLI library options: `--add-library DIRECTORY`, `--remove-library DIRECTORY`, `-
 **Album:** AUDRUNE ORIGINALS  
 **Format:** FLAC
 
-Every official v0.8.2-rc2 distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
+Every official v0.8.3-rc3 distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
 
 Because even a terminal music player deserves some ridiculously heavy guitar riffs.
 
@@ -339,6 +349,10 @@ Removing a track from a playlist, emptying a playlist, or deleting a playlist **
 
 Destructive playlist operations require confirmation.
 
+### Equalizer
+
+Press **Shift+E** to open the live, theme-aware ten-band equalizer (31 Hz to 16 kHz). Use Up/Down to select the preamp or a band, Left/Right to adjust, P to cycle presets, Space to toggle the EQ, R to reset, and Esc to close. The eight presets include Metal, Rock, Bass Boost, Vocal and more. Custom gains, preamp and enabled state persist between sessions. Automatic headroom and a smooth peak guard help protect against digital clipping. The spectrum responds to the equalized signal. EQ starts disabled for unchanged playback.
+
 ### Help and Dialogs
 
 | Key | Action |
@@ -375,7 +389,7 @@ Priorities and implementation details may change as the project matures.
 - [x] Real-time audio spectrum visualization
 - [x] MPRIS desktop media integration (controls, metadata, seeking, and artwork URL)
 - [x] Embedded album artwork
-- [x] Automatic retrieval of missing album artwork
+- [x] Opt-in automatic retrieval of missing album artwork
 - [x] Local artwork caching
 - [x] Branded fallback artwork
 - [x] Customizable themes
@@ -398,7 +412,7 @@ Priorities and implementation details may change as the project matures.
 
 - [x] Automatic organization of downloaded albums
 - [ ] Playback reliability, bug fixes, and performance improvements
-- [ ] Equalizer and audio controls
+- [x] Native ten-band equalizer with persistent presets and preamp
 - [ ] Optional external links to music retailers (no integrated purchasing or downloads)
 - [ ] Native Android application
 - [ ] Termux compatibility
@@ -452,7 +466,7 @@ AUDRUNE aims to remain lightweight, fast, and efficient, even as its library and
 
 ### Customization
 
-The interface offers fourteen selectable themes, with further layout and keyboard customization planned.
+The interface offers fifteen selectable themes, with further layout and keyboard customization planned.
 
 ### Open Source
 
@@ -474,7 +488,7 @@ Additional contribution guidelines will be introduced as the project matures.
 
 ## Project Status
 
-**AUDRUNE v0.8.2-rc2 — Release Candidate**
+**AUDRUNE v0.8.3-rc3 — Release Candidate**
 
 AUDRUNE provides functional local music browsing, playback, queue management, playlists, and shuffle/repeat controls.
 
