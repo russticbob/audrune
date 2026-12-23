@@ -112,9 +112,11 @@ def generate(stage, version, output, icon):
             else:
                 raise SystemExit(f"Unexpected file type: {item}")
     harvest(stage, install)
-    # Deliberately don't remove the shared Programs folder.
+    # Windows Installer requires a cleanup row for custom user directories.
+    # RemoveFolder only removes an empty folder; other applications are safe.
     path = node(install, "Component", Id="UserPath", Guid=guid("user-path"))
     marker(path, "UserPath")
+    node(path, "RemoveFolder", Id="RemoveEmptyPrograms", Directory="UserPrograms", On="uninstall")
     node(path, "Environment", Id="AudrunePath", Name="PATH", Value="[INSTALLFOLDER]",
          Action="set", Part="last", System="no", Permanent="no")
     refs.append("UserPath")
