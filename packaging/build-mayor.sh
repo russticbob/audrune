@@ -16,7 +16,7 @@ test "$(git -C "$repo" rev-parse HEAD)" = "$revision"
 p="$repo/MicropolisCore/src/MicropolisEngine/src"
 mkdir -p "$out"
 if [[ "${AUDRUNE_TARGET_OS:-linux}" == windows ]]; then
-    x86_64-w64-mingw32-g++ -std=c++11 -O2 -shared -static-libgcc -static-libstdc++ -Wl,--export-all-symbols -I"$p" "$root/packaging/mayor-bridge.cpp" "$p"/*.cpp -o "$out/mayor_core.dll"
+    x86_64-w64-mingw32-g++ -std=c++11 -O2 -shared -static-libgcc -static-libstdc++ -Wl,--export-all-symbols -include "$root/packaging/mayor-windows-compat.h" -I"$p" "$root/packaging/mayor-bridge.cpp" "$p"/*.cpp -o "$out/mayor_core.dll"
 else
     "${CXX:-g++}" -std=c++11 -O2 -fPIC -shared -I"$p" "$root/packaging/mayor-bridge.cpp" "$p"/*.cpp -o "$out/mayor_core.so"
 fi
@@ -25,7 +25,7 @@ git -C "$repo" show HEAD:micropolis-activity/COPYING > "$out/COPYING.txt"
 install -m644 "$repo/MicropolisPublicNameLicense.md" "$out/MicropolisPublicNameLicense.md"
 mkdir -p "$work/source"
 cp -a "$p" "$work/source/engine"
-cp "$root/packaging/mayor-bridge.cpp" "$root/packaging/build-mayor.sh" "$work/source/"
+cp "$root/packaging/mayor-bridge.cpp" "$root/packaging/build-mayor.sh" "$root/packaging/mayor-windows-compat.h" "$work/source/"
 cp "$out/tiles.png" "$out/COPYING.txt" "$out/MicropolisPublicNameLicense.md" "$work/source/"
 tar -C "$work/source" -czf "$out/mayor-source.tar.gz" .
 cat > "$out/THIRD-PARTY.txt" <<NOTICE
