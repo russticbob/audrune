@@ -104,6 +104,18 @@ impl Picks {
 fn distro_roast(id: &str, picks: &mut Picks) -> &'static str {
     let id = id.to_ascii_lowercase();
     match id.as_str() {
+        "windows" => picks.one(&[
+            "You paid for an operating system and it still wants to sell you an operating system.",
+            "You opened a ZIP file and Windows offered to take you on a guided tour of Microsoft 365.",
+            "Your computer has two Settings apps because apparently the first one needed a sequel.",
+            "Windows Update has entered the chat. Your carefully planned evening has left the chat.",
+            "You installed Audrune on Windows. Somewhere, an Arch user just dropped their mechanical keyboard.",
+            "Microsoft made hardware discovery automatic and somehow installing a printer is still a raid boss.",
+            "You have 32 GB of RAM. Windows has seen your generous donation and thanks you for your service.",
+            "Your music player starts instantly. Windows is considering whether that needs to be a security warning.",
+            "Windows has more ways to ask you to sign in than you have ways to skip a bad song.",
+            "The Start menu has recommendations. We recommend a chair and a deep breath.",
+        ]),
         "cachyos" => picks.one(&[
             "Arch, but with extra horsepower for opening a text editor. Remarkable.",
             "An optimized kernel so your package updates can interrupt you in record time.",
@@ -154,7 +166,16 @@ fn distro_roast(id: &str, picks: &mut Picks) -> &'static str {
 
 fn desktop_roast(desktop: &str, picks: &mut Picks) -> &'static str {
     let d = desktop.to_ascii_lowercase();
-    if d.contains("hyprland") {
+    if d.contains("windows") {
+        picks.one(&[
+            "You clicked Show more options to see the options that used to be options. Incredible innovation.",
+            "Your taskbar is centered. Your relationship with File Explorer is not.",
+            "The Control Panel has survived three decades of being replaced. That is commitment.",
+            "Your desktop shortcut has a shortcut. No wonder you ended up in the terminal.",
+            "You wanted one file. Explorer gave you Quick Access, Home, Recent and a reasonably large existential crisis.",
+            "Your desktop background is lovely. Shame about the notification demanding you finish setting up your PC.",
+        ])
+    } else if d.contains("hyprland") {
         picks.one(&[
             "Hyprland. You spent four hours making the window rounded and six hours removing its title bar.",
             "You have nine workspaces. One is for productive work. The other eight are for screenshots.",
@@ -191,7 +212,16 @@ fn desktop_roast(desktop: &str, picks: &mut Picks) -> &'static str {
 
 fn terminal_roast(terminal: &str, picks: &mut Picks) -> &'static str {
     let t = terminal.to_ascii_lowercase();
-    if t.contains("kitty") {
+    if t.contains("windows terminal") || t.contains("windows console") || t.contains("powershell") {
+        picks.one(&[
+            "Windows Terminal: the one beautiful room in a house where every light switch opens a settings menu.",
+            "PowerShell can automate your entire infrastructure. You are currently using it to play Doom.",
+            "Your terminal has tabs now. The rest of the operating system is bravely catching up.",
+            "Audrune runs inside your terminal. Windows would prefer it ran inside Edge, with an account.",
+            "You finally got a terminal that can draw album artwork. File Explorer is filing a grievance.",
+            "You escaped the Windows GUI by opening a GUI that runs a text interface. We respect the effort.",
+        ])
+    } else if t.contains("kitty") {
         picks.one(&[
             "GPU acceleration for displaying text. Finally, a worthy use of that graphics card.",
             "Your terminal can display album art and run Doom. It still can't help your taste in music.",
@@ -424,7 +454,7 @@ fn generate(profile: &SystemProfile, songs: &[Song], seed: u64, columns: usize) 
         "Verdict: technically impressive. Socially inexplicable.",
         "Verdict: your music is fine. Your operational choices are under review.",
         "Verdict: no further questions. The terminal has suffered enough.",
-        "Verdict: this is why we don't give Linux users free time.",
+        if profile.distro_id == "windows" { "Verdict: Windows Update has been postponed so you can build a city." } else { "Verdict: this is why we don't give Linux users free time." },
         "Verdict: the music player respectfully declines to comment further.",
     ]);
     let mut out = String::new();
@@ -432,7 +462,7 @@ fn generate(profile: &SystemProfile, songs: &[Song], seed: u64, columns: usize) 
     out.push('\n');
     render_section(
         &mut out,
-        &format!("DISTRO / {}", profile.distro),
+        &format!("{} / {}", if profile.distro_id == "windows" { "OS" } else { "DISTRO" }, profile.distro),
         distro_roast(&profile.distro_id, &mut picks),
         width,
     );
@@ -586,6 +616,24 @@ pub fn show(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn windows_roasts_have_their_own_profile_and_variety() {
+        let profile = SystemProfile {
+            distro: "Windows".into(), distro_id: "windows".into(),
+            desktop: "Windows".into(), terminal: "Windows Terminal".into(),
+        };
+        let mut variants = BTreeSet::new();
+        for seed in 0..64 {
+            let roast = generate(&profile, &[], seed, 80);
+            assert!(roast.contains("OS / Windows"));
+            assert!(!roast.contains("DISTRO /"));
+            assert!(!roast.contains("You selected Linux"));
+            assert!(!roast.contains("give Linux users free time"));
+            variants.insert(roast);
+        }
+        assert!(variants.len() > 40);
+    }
+
     use std::{path::PathBuf, time::Duration};
 
     fn profile() -> SystemProfile {
