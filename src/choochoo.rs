@@ -254,20 +254,55 @@ fn private_display() -> io::Result<(PrivateDir, PathBuf, String)> {
     }
     Ok((dir, auth, display))
 }
+// Set a single INI option without discarding other OpenTTD preferences.
+fn ini_option(text: &str, section: &str, key: &str, value: &str, replace: bool) -> String {
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let header = format!("[{section}]");
+    let setting = format!("{key} = {value}");
+    if let Some(start) = lines.iter().position(|line| line.trim() == header) {
+        let end = (start + 1..lines.len()).find(|&i| lines[i].trim_start().starts_with('[')).unwrap_or(lines.len());
+        if let Some(index) = (start + 1..end).find(|&i| lines[i].split_once('=').is_some_and(|(k, _)| k.trim() == key)) {
+            if replace { lines[index] = setting; }
+        } else {
+            lines.insert(end, setting);
+        }
+    } else {
+        if !lines.is_empty() { lines.push(String::new()); }
+        lines.push(header);
+        lines.push(setting);
+    }
+    lines.join("\n") + "\n"
+}
+fn prepare_train_profile(state: &Path) -> io::Result<()> {
+    let private = state.join("private.cfg");
+    let private_text = match fs::read_to_string(&private) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e),
+    };
+    let updated_private = ini_option(&private_text, "network", "participate_survey", "no", false);
+    if updated_private != private_text { fs::write(&private, updated_private)?; }
+    let config = state.join("openttd.cfg");
+    let original = match fs::read_to_string(&config) {
+        Ok(text) => text,
+        // 15.1 uses INI version 7. Fresh configurations must declare their
+        // version or OpenTTD ignores private.cfg and shows the survey dialog.
+        Err(e) if e.kind() == io::ErrorKind::NotFound => "[version]\nini_version = 7\n".into(),
+        Err(e) => return Err(e),
+    };
+    // Also support legacy/versionless profiles: OpenTTD reads their network
+    // settings from the generic config. Preserve any existing survey choice.
+    let updated = ini_option(&original, "network", "participate_survey", "no", false);
+    // On SDL2-compat, a windowed game can be placed outside the virtual
+    // framebuffer. Fullscreen affects only the private Xvfb display.
+    let updated = ini_option(&updated, "misc", "fullscreen", "true", true);
+    if updated != original || !config.exists() { fs::write(config, updated)?; }
+    Ok(())
+}
 pub fn worker(kind: GameKind) -> io::Result<()> {
     let (assets, state) = paths(kind)?;
     let (width, height) = dimensions(kind);
     let screen = format!("{width}x{height}x24");
-    // Opt out of the upstream survey on fresh embedded profiles; preserve existing settings.
-    if kind == GameKind::Train { match fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(state.join("private.cfg"))
-    {
-        Ok(mut file) => file.write_all(b"[network]\nparticipate_survey = no\n")?,
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
-        Err(e) => return Err(e),
-    } }
     let xvfb = xvfb()?;
     let _lock = fs::OpenOptions::new()
         .write(true)
@@ -382,13 +417,7 @@ max_fps=40
         }
         c
     } else {
-        // This is an embedded, local-first game profile. Do not show the
-        // upstream first-launch telemetry invitation or send its survey.
-        // Existing game preferences are never overwritten.
-        let private = state.join("private.cfg");
-        if !private.exists() {
-            fs::write(&private, "[network]\nparticipate_survey = no\n")?;
-        }
+        prepare_train_profile(&state)?;
         let mut c = Command::new(assets.join("openttd"));
         c
             .args([
@@ -489,6 +518,18 @@ max_fps=40
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn train_profile_preserves_preferences_and_supports_legacy_survey() {
+        let old = "[misc]\ngui_scale = 100\nfullscreen = false\n\n[network]\nserver_name = Mine\n";
+        let text = ini_option(old, "network", "participate_survey", "no", false);
+        let text = ini_option(&text, "misc", "fullscreen", "true", true);
+        assert!(text.contains("gui_scale = 100"));
+        assert!(text.contains("fullscreen = true"));
+        assert!(!text.contains("fullscreen = false"));
+        assert!(text.contains("server_name = Mine\nparticipate_survey = no"));
+        let opt_in = "[network]\nparticipate_survey = yes\n";
+        assert_eq!(ini_option(opt_in, "network", "participate_survey", "no", false), opt_in);
+    }
     #[test]
     fn flare_held_keys_and_fallback_pulses() {
         let mut press = KeyEvent::new(KeyCode::Char('w'), KeyModifiers::NONE);

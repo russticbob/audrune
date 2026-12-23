@@ -78,6 +78,9 @@ with tempfile.TemporaryDirectory(prefix="audrune-choochoo-test-") as home:
                 before = frames_for(p, .5, before)
             assert button is not None, f"No rendered OpenTTD menu after 30s ({len(set(before))} distinct channel values)"
             assert "participate_survey = no" in (state/"private.cfg").read_text()
+            config = (state/"openttd.cfg").read_text()
+            assert "participate_survey = no" in config, "Legacy config ignores private survey setting"
+            assert "fullscreen = true" in config, "Embedded game must fill its private display"
             x, y = button
             pointer(p, 1, x, y)
             before = frames_for(p, .35, before)
