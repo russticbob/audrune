@@ -1644,10 +1644,10 @@ fn run(
             } else if game_focused && game_kind.is_some_and(freedoom::GameKind::is_mouse) {
                 [" Mouse Click / Drag / Scroll  F11 Size  Tab Music  F12 Close ", " Mouse Click/Drag  F11 Size  Tab Music  F12 Close ", " Mouse · F11 Size · Tab · F12 ", " F11 Tab F12 "]
             } else if game_focused && game_kind == Some(freedoom::GameKind::Mayor) {
-                [" ↑↓←→ Move  Space Build  [ ] Tool  1/2/3 RCI  R Road  W Wire  V Speed  Z Zoom  S Save  F11 Size  Tab Music  F12 Close ",
-                 " Arrows Move  Space Build  [ ] Tool  V Speed  Z Zoom  S Save  F11 Size  Tab  F12 ",
-                 " Arrows Move  Space Build  [ ] Tool  V Speed  S Save  F11 Size  Tab  F12 ",
-                 " Arrows  Space  [ ] Tool  F11  Tab  F12 "]
+                [" ↑↓←→ Move  Space Build  [ ] Tool  M Menu  V Speed  Z Zoom  S Save  F11 Size  Tab Music  F12 Close ",
+                 " Arrows Move  Space Build  [ ] Tool  M Menu  V Speed  Z Zoom  S Save  F11 Size  Tab  F12 ",
+                 " Arrows Move  Space Build  [ ] Tool  M Menu  F11 Size  Tab  F12 ",
+                 " Arrows  Space  M Menu  F11  Tab  F12 "]
             } else if game_focused {
                 [ " WASD Move  ←→ Turn  Space Fire  E Use  M Menu  [ ] Weapon  F11 Size  Tab Music  F12 Close ", " WASD Move  ←→ Turn  Space Fire  E Use  M Menu  [ ] Weapon  F11 Size  Tab  F12 ", " M Menu  [ ] Weapon  F11 Size  Tab Music  F12 Close ", " M Menu  [ ] Weapon  F12 " ]
             } else {

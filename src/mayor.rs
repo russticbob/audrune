@@ -44,8 +44,9 @@ pub fn command(key: KeyCode) -> Option<u8> {
         KeyCode::Up => b'k',
         KeyCode::Down => b'j',
         KeyCode::Enter | KeyCode::Char(' ') => b' ',
+        KeyCode::Esc => 27,
         KeyCode::Char(c)
-            if c.is_ascii() && "123rwbpcnfo[]svzty".contains(c.to_ascii_lowercase()) =>
+            if c.is_ascii() && "123rwbpcnfo[]svztym".contains(c.to_ascii_lowercase()) =>
         {
             c.to_ascii_lowercase() as u8
         }
@@ -121,6 +122,7 @@ fn glyph(c: char) -> [u8; 7] {
         '-' => [0, 0, 0, 31, 0, 0, 0],
         '+' => [0, 4, 4, 31, 4, 4, 0],
         ':' => [0, 4, 4, 0, 4, 4, 0],
+        '>' => [16, 8, 4, 2, 4, 8, 16],
         '/' => [1, 2, 2, 4, 8, 8, 16],
         '.' => [0, 0, 0, 0, 0, 4, 4],
         _ => [0; 7],
@@ -139,6 +141,122 @@ fn label(frame: &mut RgbImage, x: u32, y: u32, text: &str, color: Rgb<u8>) {
         }
     }
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Menu {
+    Map,
+    Hall(usize),
+    Budget(usize),
+    Report,
+    Tools(usize),
+}
+
+fn move_selection(index: usize, key: u8, count: usize) -> usize {
+    match key {
+        b'k' => (index + count - 1) % count,
+        b'j' => (index + 1) % count,
+        _ => index,
+    }
+}
+
+fn fill(frame: &mut RgbImage, x: u32, y: u32, w: u32, h: u32, color: Rgb<u8>) {
+    for row in y..(y + h).min(frame.height()) {
+        for col in x..(x + w).min(frame.width()) {
+            frame.put_pixel(col, row, color);
+        }
+    }
+}
+
+fn draw_menu(frame: &mut RgbImage, menu: Menu, stats: &[i32; 8], budget: &[i32; 10], report: &[i32; 8], tool: usize) {
+    if menu == Menu::Map { return; }
+    let pale = Rgb([220, 236, 241]);
+    let mint = Rgb([104, 242, 190]);
+    let gold = Rgb([255, 220, 80]);
+    let muted = Rgb([143, 164, 180]);
+    fill(frame, 5, 24, W-10, MAP_H-8, mint);
+    fill(frame, 6, 25, W-12, MAP_H-10, Rgb([18, 25, 32]));
+    let title = match menu {
+        Menu::Hall(_) => "CITY HALL",
+        Menu::Budget(_) => "CITY HALL / BUDGET",
+        Menu::Report => "CITY HALL / CITY REPORT",
+        Menu::Tools(_) => "CITY HALL / BUILD TOOLS",
+        Menu::Map => unreachable!(),
+    };
+    label(frame, 12, 32, title, mint);
+    label(frame, 12, 44, "SIMULATION PAUSED", muted);
+    match menu {
+        Menu::Hall(selected) => {
+            for (i, (name, detail)) in [
+                ("BUDGET", "TAX RATE AND SERVICE FUNDING"),
+                ("CITY REPORT", "APPROVAL, CRIME, TRAFFIC, POWER"),
+                ("BUILD TOOLS", "CHOOSE FROM ALL 19 TOOLS"),
+            ].iter().enumerate() {
+                let y = 68 + i as u32 * 48;
+                if selected == i { fill(frame, 10, y-5, W-20, 38, Rgb([38, 56, 61])); }
+                label(frame, 14, y, &format!("{} {}", if i == selected { ">" } else { " " }, name), if i == selected { gold } else { pale });
+                label(frame, 26, y+14, detail, muted);
+            }
+            label(frame, 12, 255, "UP/DOWN SELECT  ENTER OPEN  M BACK", mint);
+        }
+        Menu::Budget(selected) => {
+            label(frame, 12, 61, &format!("TREASURY: ${}", stats[0]), pale);
+            label(frame, 12, 73, "SERVICE      RATE     PLANNED COST", muted);
+            let service = ["TAX RATE", "ROADS/RAIL", "FIRE", "POLICE"];
+            let mut projected = 0i64;
+            for i in 0..4 {
+                let y = 89 + i as u32 * 22;
+                if selected == i { fill(frame, 10, y-4, W-20, 16, Rgb([38, 56, 61])); }
+                let value = if i == 0 { stats[4] } else { budget[i+3] };
+                let color = if selected == i { gold } else { pale };
+                label(frame, 12, y, if selected == i { ">" } else { " " }, color);
+                label(frame, 24, y, service[i], color);
+                label(frame, 103, y, &format!("{value}%"), color);
+                if i > 0 {
+                    let cost = i64::from(budget[i]) * i64::from(value) / 100;
+                    projected += cost;
+                    label(frame, 156, y, &format!("${cost}"), color);
+                }
+            }
+            let spent = budget[7..10].iter().map(|&v| i64::from(v)).sum::<i64>();
+            label(frame, 12, 186, &format!("LAST TAX RECEIPTS: ${}", budget[0]), pale);
+            label(frame, 12, 198, &format!("PLANNED SERVICE COST: ${projected}"), pale);
+            label(frame, 12, 210, &format!("LAST SERVICE SPEND: ${spent}"), pale);
+            label(frame, 12, 225, "COSTS USE LAST ANNUAL ASSESSMENT", muted);
+            label(frame, 12, 237, "CHANGES APPLY AT ANNUAL COLLECTION", muted);
+            label(frame, 12, 255, "UP/DOWN ROW  LEFT/RIGHT EDIT  ESC BACK", mint);
+        }
+        Menu::Report => {
+            for (i, (name, value)) in [
+                ("POPULATION", stats[1].to_string()),
+                ("MAYOR APPROVAL", format!("{}%", report[1])),
+                ("CITY SCORE", format!("{}/1000", report[0])),
+                ("CRIME INDEX", report[2].to_string()),
+                ("POLLUTION INDEX", report[3].to_string()),
+                ("TRAFFIC INDEX", report[4].to_string()),
+                ("LAND VALUE INDEX", report[5].to_string()),
+                ("POWERED ZONES", report[6].to_string()),
+                ("UNPOWERED ZONES", report[7].to_string()),
+            ].iter().enumerate() {
+                let y = 65 + i as u32 * 19;
+                label(frame, 12, y, name, muted);
+                label(frame, 162, y, value, pale);
+            }
+            label(frame, 12, 255, "ESC BACK  M RETURN TO CITY", mint);
+        }
+        Menu::Tools(selected) => {
+            for (i, (_, name)) in TOOLS.iter().enumerate() {
+                let col = if i < 10 { 0 } else { 1 };
+                let x = 12 + col * 155;
+                let y = 65 + (i % 10) as u32 * 17;
+                let color = if i == selected { gold } else if i == tool { mint } else { pale };
+                if i == selected { fill(frame, x-2, y-3, 148, 13, Rgb([38, 56, 61])); }
+                label(frame, x, y, &format!("{} {}", if i == selected { ">" } else { " " }, name), color);
+            }
+            label(frame, 12, 255, "UP/DOWN SELECT  ENTER EQUIP  ESC BACK", mint);
+        }
+        Menu::Map => {}
+    }
+}
+
 pub fn worker() -> io::Result<()> {
     let (assets, state) = paths()?;
     let sheet = image::open(assets.join("tiles.png"))
@@ -193,6 +311,10 @@ pub fn worker() -> io::Result<()> {
         let step = sym!("mayor_step", unsafe extern "C" fn(*mut c_void, i32));
         let stats = sym!("mayor_stats", unsafe extern "C" fn(*mut c_void, *mut i32));
         let tax = sym!("mayor_tax", unsafe extern "C" fn(*mut c_void, i32));
+        let budget_stats = sym!("mayor_budget", unsafe extern "C" fn(*mut c_void, *mut i32));
+        let funding = sym!("mayor_funding", unsafe extern "C" fn(*mut c_void, i32, i32));
+        let report_stats = sym!("mayor_report", unsafe extern "C" fn(*mut c_void, *mut i32));
+
         let save_fn = sym!(
             "mayor_save",
             unsafe extern "C" fn(*mut c_void, *const c_char) -> i32
@@ -201,11 +323,29 @@ pub fn worker() -> io::Result<()> {
         if city.is_null() {
             return Err(io::Error::other("Unable to initialize city"));
         }
+        // The upstream .cty loader resets/misreads service funding on some
+        // platforms. Keep the three percentages with the city in a small
+        // sidecar, leaving the native city file and tax serialization intact.
+        let budget_file = state.join("budget.txt");
+        let budget_temp = state.join("budget.txt.tmp");
+        let preferences = fs::read_to_string(&budget_file).ok().and_then(|text| {
+            let values = text.split_whitespace().map(str::parse::<i32>).collect::<Result<Vec<_>, _>>().ok()?;
+            (values.len() == 3 && values.iter().all(|n| (0..=100).contains(n))).then(|| [values[0], values[1], values[2]])
+        }).unwrap_or([100; 3]);
+        let mut initial_budget = [0; 10];
+        budget_stats(city, initial_budget.as_mut_ptr());
+        for (i, &percentage) in preferences.iter().enumerate() {
+            funding(city, i as i32, percentage - initial_budget[i+4]);
+        }
         let persist = || -> io::Result<()> {
             if save_fn(city, temp_c.as_ptr()) == 0 {
                 return Err(io::Error::other("City save failed"));
             }
-            fs::rename(&temp, &save)
+            let mut budget = [0; 10];
+            budget_stats(city, budget.as_mut_ptr());
+            fs::write(&budget_temp, format!("{} {} {}\n", budget[4], budget[5], budget[6]))?;
+            fs::rename(&temp, &save)?;
+            fs::rename(&budget_temp, &budget_file)
         };
         // Begin on a buildable patch near the middle rather than in the river.
         let (mut x, mut y) = (60i32, 50i32);
@@ -223,15 +363,43 @@ pub fn worker() -> io::Result<()> {
             }
         }
         let mut selected = 3usize;
+        let mut menu = Menu::Map;
         let mut speed = 1usize;
         let mut zoom = false;
-        let mut message = "ARROWS MOVE / SPACE BUILD";
+        let mut message = "ARROWS MOVE / SPACE BUILD / M MENU";
         let mut next_tick = Instant::now();
         let mut dirty = true;
         let mut running = true;
         while running {
             match rx.recv_timeout(Duration::from_millis(50)) {
                 Ok(k) => {
+                    if k == b'm' {
+                        menu = if menu == Menu::Map { Menu::Hall(0) } else { Menu::Map };
+                    } else if menu != Menu::Map {
+                        menu = match menu {
+                            Menu::Hall(i) => match k {
+                                27 => Menu::Map,
+                                b' ' => [Menu::Budget(0), Menu::Report, Menu::Tools(selected)][i],
+                                _ => Menu::Hall(move_selection(i, k, 3)),
+                            },
+                            Menu::Budget(i) => match k {
+                                27 | b' ' => Menu::Hall(0),
+                                b'h' | b'l' => {
+                                    let delta = if k == b'h' { -1 } else { 1 };
+                                    if i == 0 { tax(city, delta); } else { funding(city, (i-1) as i32, delta * 5); }
+                                    Menu::Budget(i)
+                                }
+                                _ => Menu::Budget(move_selection(i, k, 4)),
+                            },
+                            Menu::Report => if matches!(k, 27 | b' ') { Menu::Hall(1) } else { Menu::Report },
+                            Menu::Tools(i) => match k {
+                                27 => Menu::Hall(2),
+                                b' ' => { selected = i; message = "TOOL SELECTED"; Menu::Map },
+                                _ => Menu::Tools(move_selection(i, k, TOOLS.len())),
+                            },
+                            Menu::Map => Menu::Map,
+                        };
+                    } else {
                     match k {
                         b'h' => x = (x - 1).max(0),
                         b'l' => x = (x + 1).min(119),
@@ -271,6 +439,7 @@ pub fn worker() -> io::Result<()> {
                         }
                         _ => {}
                     }
+                    }
                     dirty = true;
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
@@ -280,7 +449,7 @@ pub fn worker() -> io::Result<()> {
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
             }
             if Instant::now() >= next_tick {
-                if speed > 0 {
+                if speed > 0 && menu == Menu::Map {
                     step(city, [0, 1, 4, 12][speed]);
                     dirty = true;
                 }
@@ -357,7 +526,14 @@ pub fn worker() -> io::Result<()> {
                 ),
                 mint,
             );
-            label(&mut frame, 3, 277, message, pale);
+            if menu != Menu::Map {
+                let mut budget = [0; 10];
+                let mut report = [0; 8];
+                budget_stats(city, budget.as_mut_ptr());
+                report_stats(city, report.as_mut_ptr());
+                draw_menu(&mut frame, menu, &v, &budget, &report, selected);
+            }
+            label(&mut frame, 3, 277, if menu == Menu::Map { message } else { "CITY HALL / M RETURN TO MAP" }, pale);
             if crate::freedoom::write_frame(&mut out, &frame).is_err() {
                 break;
             }
