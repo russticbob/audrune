@@ -124,9 +124,12 @@ SPEC
   printf 'pkgname = audrune\npkgver = %s-1\npkgdesc = Terminal music player written in Rust\nurl = https://github.com/russticbob/audrune\nbuilddate = %s\npackager = Audrune contributors\nsize = %s\narch = x86_64\nlicense = GPL-3.0-only\nlicense = GPL-3.0-or-later\nlicense = GPL-2.0-or-later\nlicense = BSD-3-Clause\nlicense = MIT\nlicense = CC-BY-SA-3.0\ndepend = alsa-lib\ndepend = glibc\ndepend = gcc-libs\ndepend = xorg-server-xvfb\ndepend = libx11\ndepend = libxtst\ndepend = sdl2-compat\ndepend = sdl2_image\ndepend = sdl2_mixer\ndepend = sdl2_ttf\ndepend = zlib\ndepend = xz\ndepend = lzo\ndepend = libpng\ndepend = gtk3\ndepend = curl\ndepend = sqlite\ndepend = icu\ndepend = bzip2\ndepend = zstd\ndepend = ttf-dejavu\n' "$arch_version" "$(date +%s)" "$(du -sb "$root/usr" | cut -f1)" > "$root/.PKGINFO"
   bsdtar --uid 0 --gid 0 -C "$root" -cf - .PKGINFO usr | zstd -T0 -o "$out/audrune-${arch_version}-1-x86_64.pkg.tar.zst"
   if [[ "$mode" != --package-only ]]; then
-    pacman -U --noconfirm "$out/"*.pkg.tar.zst
+    # Test the full package even when the base container excludes documentation.
+    # Use a disposable pacman configuration; never modify the system settings.
+    sed '/^[[:space:]]*NoExtract[[:space:]]*=/d' /etc/pacman.conf > "$root/pacman-ci.conf"
+    pacman --config "$root/pacman-ci.conf" -U --noconfirm "$out/"*.pkg.tar.zst
     audrune --version
-    test -s /usr/share/man/man1/audrune.1 || test -s /usr/share/man/man1/audrune.1.gz
+    test -s /usr/share/man/man1/audrune.1 || test -s /usr/share/man/man1/audrune.1.gz || { echo "Installed Audrune manual missing" >&2; exit 1; }
     bash packaging/check-payload.sh verify /usr/share/audrune
     bash packaging/run-smoke-tests.sh "$(command -v audrune)"
     pacman -R --noconfirm audrune

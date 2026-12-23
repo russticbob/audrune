@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check actual Flare campaign framebuffer, play-menu click and character UI."""
 import os, pathlib, select, struct, subprocess, sys, tempfile, time
+from game_window_test import verify_window_fitter
 
 exe = str(pathlib.Path(sys.argv[1]).resolve())
 def exact(pipe,n):
@@ -40,7 +41,10 @@ with tempfile.TemporaryDirectory(prefix="audrune-lootgoblin-test-") as home:
             menu=frame(p)
             menu=frames_for(p,6,menu)
             assert len(set(menu))>100, "No rendered Flare campaign title"
+            menu=verify_window_fitter(p,menu,b"Flare",(0,0,800,600),frames_for)
             snapshot(menu,"menu")
+            config=(pathlib.Path(home)/"audrune/lootgoblin/flare/settings.txt").read_text()
+            assert "fullscreen=0" in config
             click(p,400,500)
             play=frames_for(p,2,menu)
             change(menu,play)
@@ -66,9 +70,18 @@ with tempfile.TemporaryDirectory(prefix="audrune-lootgoblin-test-") as home:
             p.stdout.read()
             assert p.wait(timeout=10)==0
         except Exception:
+            diagnostics=os.environ.get("AUDRUNE_SMOKE_DIAGNOSTICS")
+            if diagnostics:
+                from PIL import Image
+                for stage in ("menu","play","character","intro","world","moved"):
+                    img=locals().get(stage)
+                    if img is not None:
+                        Image.frombytes("RGB",(800,600),img).save(pathlib.Path(diagnostics)/f"flare-{stage}-{p.pid}.png")
             log.seek(0);print(log.read().decode(errors="replace"),file=sys.stderr)
             raise
         finally:
             if p.poll() is None:
-                p.kill();p.wait()
+                if not p.stdin.closed: p.stdin.close()
+                try: p.wait(timeout=5)
+                except subprocess.TimeoutExpired: p.kill();p.wait()
 print("Flare campaign framebuffer, character creation, cutscene skip and held mouse input smoke passed")

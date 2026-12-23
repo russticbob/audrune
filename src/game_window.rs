@@ -1,4 +1,4 @@
-//! Keep OpenTTD inside the private capture rectangle even when SDL reports incorrect display bounds.
+//! Keep embedded SDL games inside their private capture rectangle even when SDL reports incorrect display bounds.
 use std::{
     ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void},
     io, ptr,
@@ -94,7 +94,7 @@ impl WindowFitter {
             _lib: lib,
         })
     }
-    pub fn fit(&self, width: u32, height: u32) {
+    pub fn fit(&self, title: &[u8], width: u32, height: u32) {
         unsafe {
             // This server is exclusive to the worker. Briefly grab it so a window
             // cannot disappear between tree/geometry queries and the resize request.
@@ -123,8 +123,8 @@ impl WindowFitter {
                     let matches = got_name
                         && CStr::from_ptr(name)
                             .to_bytes()
-                            .windows(7)
-                            .any(|s| s == b"OpenTTD");
+                            .windows(title.len())
+                            .any(|s| s == title);
                     if !name.is_null() {
                         (self.free)(name.cast());
                     }
@@ -146,7 +146,8 @@ impl WindowFitter {
                         && (x != 0 || y != 0 || w != width || h != height)
                     {
                         eprintln!(
-                            "OpenTTD private window: {w}x{h} at {x},{y}; fitting {width}x{height} at 0,0"
+                            "{} private window: {w}x{h} at {x},{y}; fitting {width}x{height} at 0,0",
+                            String::from_utf8_lossy(title)
                         );
                         (self.move_resize)(self.display, window, 0, 0, width, height);
                     }

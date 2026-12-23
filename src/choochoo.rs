@@ -301,6 +301,25 @@ fn prepare_train_profile(state: &Path) -> io::Result<()> {
     if updated != original || !config.exists() { fs::write(config, updated)?; }
     Ok(())
 }
+fn prepare_flare_profile(config: &Path) -> io::Result<()> {
+    let original = match fs::read_to_string(config) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => "music_volume=0\nsound_volume=0\nmouse_move=1\nrenderer=sdl\nmove_type_dimissed=1\nmax_fps=40\n".into(),
+        Err(e) => return Err(e),
+    };
+    // Windowed mode avoids SDL_FULLSCREEN_DESKTOP selecting the container's
+    // incorrect display size. Preserve all non-geometry preferences.
+    let mut lines: Vec<String> = original.lines().map(str::to_owned).collect();
+    for (key, value) in [("fullscreen", "0"), ("resolution_w", "800"), ("resolution_h", "600")] {
+        let setting = format!("{key}={value}");
+        if let Some(line) = lines.iter_mut().find(|line| line.split_once('=').is_some_and(|(k, _)| k.trim() == key)) {
+            if line.trim() != setting { *line = setting; }
+        } else { lines.push(setting); }
+    }
+    let updated = lines.join("\n") + "\n";
+    if updated != original || !config.exists() { fs::write(config, updated)?; }
+    Ok(())
+}
 pub fn worker(kind: GameKind) -> io::Result<()> {
     let (assets, state) = paths(kind)?;
     let (width, height) = dimensions(kind);
@@ -396,19 +415,7 @@ pub fn worker(kind: GameKind) -> io::Result<()> {
     } else if kind == GameKind::Flare {
         let config = state.join("flare/settings.txt");
         fs::create_dir_all(config.parent().unwrap())?;
-        // Only seed the independent profile. Keep user choices on subsequent runs.
-        if !config.exists() {
-            fs::write(&config, b"fullscreen=1
-resolution_w=800
-resolution_h=600
-music_volume=0
-sound_volume=0
-mouse_move=1
-renderer=sdl
-move_type_dimissed=1
-max_fps=40
-")?;
-        }
+        prepare_flare_profile(&config)?;
         let mut c = Command::new(assets.join("flare"));
         c.arg(format!("--data-path={}",assets.display()))
             .args(["--mods=fantasycore,empyrean_campaign", "--renderer=sdl", "--no-audio"])
@@ -456,10 +463,16 @@ max_fps=40
             .env("XDG_CONFIG_HOME", &state),
     )?;
     // The capture connection reads the fixed root framebuffer; a separate
-    // private X11 connection pins OpenTTD's top-level window to that rectangle.
-    let train_window = if kind == GameKind::Train {
-        Some(game_window::WindowFitter::open(&display_c)?)
-    } else { None };
+    // private X11 connection pins SDL game windows to that rectangle.
+    let window_title: Option<&[u8]> = match kind {
+        GameKind::Train => Some(b"OpenTTD"),
+        GameKind::Flare => Some(b"Flare"),
+        _ => None,
+    };
+    let fitted_window = match window_title {
+        Some(title) => Some((game_window::WindowFitter::open(&display_c)?, title)),
+        None => None,
+    };
     let mut next_fit = Instant::now();
     let (tx, rx) = mpsc::sync_channel(128);
     thread::spawn(move || {
@@ -509,10 +522,10 @@ max_fps=40
         if server.0.try_wait()?.is_some() {
             break;
         }
-        if let Some(fitter) = &train_window {
+        if let Some((fitter, title)) = &fitted_window {
             if Instant::now() >= next_fit {
                 next_fit = Instant::now() + Duration::from_millis(250);
-                fitter.fit(width, height);
+                fitter.fit(title, width, height);
             }
         }
         if Instant::now() >= deadline {

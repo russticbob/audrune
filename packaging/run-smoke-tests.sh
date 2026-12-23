@@ -15,5 +15,5 @@ if [[ $EUID == 0 ]]; then
     runner=(setpriv --reuid "$(id -u nobody)" --regid "$(id -g nobody)" --clear-groups)
 fi
 for game in "$@"; do
-    "${runner[@]}" python3 "$root/packaging/test-$game.py" "$binary"
+    "${runner[@]}" python3 -B "$root/packaging/test-$game.py" "$binary"
 done
