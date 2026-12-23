@@ -113,3 +113,78 @@ jobs:
       - name: Verify actual frames and game state
         shell: pwsh
         run: python packaging/test-windows-workers.py preview/audrune-preview/audrune.exe ${{ matrix.game }}
+  installer:
+    name: MSI installer (x86-64)
+    runs-on: windows-latest
+    needs: [native-player, payload, worker-tests]
+    env:
+      DOTNET_ROLL_FORWARD: Major
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: audrune-windows-dev
+          path: preview
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: windows-payload-*
+          path: payloads
+      - name: Assemble complete offline installation tree
+        shell: pwsh
+        run: |
+          Expand-Archive preview/audrune-windows-dev.zip -DestinationPath preview
+          $stage = Resolve-Path preview/audrune-preview
+          Get-ChildItem payloads -Directory | ForEach-Object {
+            $slug = $_.Name -replace '^windows-payload-', ''
+            Move-Item $_.FullName (Join-Path $stage "assets/$slug")
+          }
+          Remove-Item (Join-Path $stage 'WINDOWS-PREVIEW.txt')
+      - name: Install pinned WiX tools
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'audrune-wix'
+          dotnet tool install --tool-path $tools wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tools | Add-Content $env:GITHUB_PATH
+          & (Join-Path $tools 'wix.exe') extension add -g WixToolset.UI.wixext/5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Generate and build x64 MSI
+        id: build
+        shell: pwsh
+        run: |
+          $version = (Select-String Cargo.toml -Pattern '^version = "([0-9]+\.[0-9]+\.[0-9]+)"').Matches[0].Groups[1].Value
+          if (!$version) { throw 'Could not determine Audrune version' }
+          $name = "audrune-$version-windows-x64.msi"
+          "name=$name" | Add-Content $env:GITHUB_OUTPUT
+          python packaging/generate-windows-msi.py --stage preview/audrune-preview --version $version --output installer/audrune.wxs --icon packaging/audrune.ico
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          wix build -arch x64 -ext WixToolset.UI.wixext -o "dist/$name" installer/audrune.wxs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Same-version preview upgrades must remove the prior product
+          # registration while preserving PATH and the user's data.
+          wix build -arch x64 -ext WixToolset.UI.wixext -o installer/upgrade-test.msi installer/audrune.wxs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify installation, repair, upgrade, PATH, shortcuts and uninstall
+        shell: pwsh
+        run: |
+          packaging/test-windows-msi.ps1 -Msi "dist/${{ steps.build.outputs.name }}" -UpgradeMsi installer/upgrade-test.msi
+      - name: Generate MSI checksum
+        shell: pwsh
+        run: |
+          $name = '${{ steps.build.outputs.name }}'
+          $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content "dist/$name.sha256" -Encoding ascii
+      - uses: actions/upload-artifact@v6
+        with:
+          name: audrune-windows-msi
+          path: |
+            dist/*.msi
+            dist/*.msi.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: windows-msi-test-logs
+          path: ${{ runner.temp }}/audrune-msi-tests/*.log
+          if-no-files-found: ignore
