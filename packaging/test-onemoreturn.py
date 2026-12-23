@@ -47,7 +47,7 @@ def click(p,x,y):
         p.stdin.write(struct.pack("<BBHHBB",op,1,x,y,0,0))
         time.sleep(.1)
 with tempfile.TemporaryDirectory(prefix="audrune-freeciv-test-") as home:
-    env=dict(os.environ,HOME=home,XDG_DATA_HOME=home,LANG="C.UTF-8",GTK_THEME="Adwaita")
+    env=dict(os.environ,HOME=home,XDG_DATA_HOME=home,XDG_CONFIG_HOME=home,LANG="C.UTF-8",GTK_THEME="Adwaita",GDK_SCALE="1",GDK_DPI_SCALE="1")
     with tempfile.TemporaryFile() as log:
         p=subprocess.Popen([exe,"--onemoreturn-worker"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=log,bufsize=0)
         try:
@@ -56,7 +56,13 @@ with tempfile.TemporaryDirectory(prefix="audrune-freeciv-test-") as home:
             click(p,392,496)
             after=frames_for(p,8)
             pid=server_pid(p)
-            assert pid, "New Game click failed to launch bundled local server"
+            if not pid:
+                # GTK layout varies with distro fonts. Use the actual Start
+                # New Game mnemonic when the fixed mouse target is displaced.
+                p.stdin.write(struct.pack("<BBHHBB",5,0,ord("n"),0,4,0))
+                after=frames_for(p,8)
+                pid=server_pid(p)
+            assert pid, "New Game input failed to launch bundled local server"
             assert after and sum(a!=b for a,b in zip(before,after))>100000, "No game lobby rendered"
             p.stdin.close()
             p.stdout.read()

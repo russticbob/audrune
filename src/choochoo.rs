@@ -382,6 +382,13 @@ max_fps=40
         }
         c
     } else {
+        // This is an embedded, local-first game profile. Do not show the
+        // upstream first-launch telemetry invitation or send its survey.
+        // Existing game preferences are never overwritten.
+        let private = state.join("private.cfg");
+        if !private.exists() {
+            fs::write(&private, "[network]\nparticipate_survey = no\n")?;
+        }
         let mut c = Command::new(assets.join("openttd"));
         c
             .args([

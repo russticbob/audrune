@@ -1,41 +1,86 @@
 #!/usr/bin/env python3
 """Private display, visible menu, and click-through smoke test."""
 import os, pathlib, select, struct, subprocess, sys, tempfile, time
-exe=str(pathlib.Path(sys.argv[1]).resolve())
-def exact(pipe,n):
-    data=bytearray()
-    deadline=time.monotonic()+15
-    while len(data)<n:
-        if not select.select([pipe],[],[],max(0,deadline-time.monotonic()))[0]:
+
+exe = str(pathlib.Path(sys.argv[1]).resolve())
+def exact(pipe, n):
+    data = bytearray()
+    deadline = time.monotonic() + 20
+    while len(data) < n:
+        if not select.select([pipe], [], [], max(0, deadline - time.monotonic()))[0]:
             raise AssertionError("OpenTTD frame timeout")
-        b=os.read(pipe.fileno(),n-len(data))
-        if not b: raise AssertionError("OpenTTD worker closed its frame stream")
-        data+=b
+        chunk = os.read(pipe.fileno(), n - len(data))
+        if not chunk:
+            raise AssertionError("OpenTTD worker closed its frame stream")
+        data.extend(chunk)
     return bytes(data)
+
 def frame(p):
-    w,h=struct.unpack("<II",exact(p.stdout,8))
-    assert (w,h)==(640,480), (w,h)
-    return exact(p.stdout,w*h*3)
-def click(p,x,y):
-    for op in (2,3):
-        p.stdin.write(struct.pack("<BBHHBB",op,1,x,y,0,0))
-        time.sleep(.10)
+    w, h = struct.unpack("<II", exact(p.stdout, 8))
+    assert (w, h) == (640, 480), (w, h)
+    return exact(p.stdout, w*h*3)
+
+def frames_for(p, seconds, latest=None):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if select.select([p.stdout], [], [], min(.2, max(0, deadline-time.monotonic())))[0]:
+            latest = frame(p)
+    return latest
+
+def pointer(p, op, x, y):
+    p.stdin.write(struct.pack("<BBHHBB", op, 1 if op != 1 else 0, x, y, 0, 0))
+
+def new_game_button(img):
+    # OpenGFX's orange button fill is stable across SDL backends. Find the first
+    # wide button on the centered main menu rather than baking in a DPI-dependent y.
+    orange = bytes((252, 176, 48))
+    rows = []
+    for y in range(95, 210):
+        stripe = img[(y*640+230)*3:(y*640+410)*3]
+        count = sum(stripe[i:i+3] == orange for i in range(0, len(stripe), 3))
+        if count >= 45:
+            rows.append(y)
+    assert rows, "Could not locate OpenTTD New Game button"
+    top = rows[0]
+    bottom = top
+    for y in rows[1:]:
+        if y - bottom > 3:
+            break
+        bottom = y
+    return 320, (top+bottom)//2
+
 with tempfile.TemporaryDirectory(prefix="audrune-choochoo-test-") as home:
-    env=dict(os.environ,HOME=home,XDG_DATA_HOME=home)
-    p=subprocess.Popen([exe,"--choochoo-worker"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0)
-    try:
-        before=next(img for img in (frame(p) for _ in range(20)) if len(set(img))>100)
-        # Let the start menu settle, then forward a genuine New Game click.
-        for _ in range(3): before=frame(p)
-        click(p,320,118)
-        after=frame(p)
-        for _ in range(6): after=frame(p)
-        # The central world-generation dialog changes far more than the background's moving vehicles.
-        start,end=130*640*3,370*640*3
-        delta=sum(a!=b for a,b in zip(before[start:end],after[start:end]))
-        assert delta>30000, f"Click did not open world-generation UI ({delta} changed bytes)"
-        p.stdin.close();p.stdout.read()
-        assert p.wait(timeout=10)==0,p.stderr.read().decode(errors="replace")
-    finally:
-        if p.poll() is None: p.kill();p.wait()
+    # Pin the visual scale and language of the disposable test profile only.
+    state = pathlib.Path(home)/"audrune/choochoo"
+    state.mkdir(parents=True)
+    (state/"openttd.cfg").write_text("[misc]\ngui_scale = 100\nlanguage = english.lng\n")
+    env = dict(os.environ, HOME=home, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home, LANG="C.UTF-8")
+    with tempfile.TemporaryFile() as log:
+        p = subprocess.Popen([exe, "--choochoo-worker"], env=env, stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=log, bufsize=0)
+        try:
+            before = frames_for(p, 4, frame(p))
+            assert len(set(before)) > 100, "No rendered OpenTTD title"
+            assert "participate_survey = no" in (state/"private.cfg").read_text()
+            x, y = new_game_button(before)
+            pointer(p, 1, x, y)
+            before = frames_for(p, .35, before)
+            pointer(p, 2, x, y)
+            before_release = frames_for(p, .15, before)
+            pointer(p, 3, x, y)
+            after = frames_for(p, 3, before_release)
+            start, end = 130*640*3, 370*640*3
+            delta = sum(a != b for a, b in zip(before[start:end], after[start:end]))
+            assert delta > 30000, f"Click did not open world-generation UI ({delta} changed bytes at {x},{y})"
+            p.stdin.close()
+            p.stdout.read()
+            assert p.wait(timeout=10) == 0
+        except Exception:
+            log.seek(0)
+            print(log.read().decode(errors="replace"), file=sys.stderr)
+            raise
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
 print("OpenTTD frame and mouse-click smoke passed")

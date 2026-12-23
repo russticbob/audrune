@@ -27,8 +27,8 @@ jobs:
         shell: bash
         run: |
           case '${{ matrix.format }}' in
-            deb) apt-get update && apt-get install -y build-essential git curl ca-certificates pkg-config libasound2-dev cmake clang dpkg-dev python3 unzip libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libx11-dev libxtst-dev xvfb zlib1g-dev liblzma-dev liblzo2-dev libpng-dev meson ninja-build libgtk-3-dev libcurl4-openssl-dev libsqlite3-dev libicu-dev libbz2-dev libzstd-dev fonts-dejavu-core python3-pil fontconfig ;;
-            rpm) dnf install -y gcc gcc-c++ git curl ca-certificates pkgconf-pkg-config alsa-lib-devel cmake clang rpm-build python3 unzip sdl2-compat-devel SDL2_image-devel SDL2_mixer-devel SDL2_ttf-devel libX11-devel libXtst-devel xorg-x11-server-Xvfb zlib-devel xz-devel lzo-devel libpng-devel meson ninja-build gtk3-devel libcurl-devel sqlite-devel libicu-devel bzip2-devel libzstd-devel dejavu-sans-fonts dejavu-sans-mono-fonts python3-pillow fontconfig ;;
+            deb) apt-get update && apt-get install -y build-essential git curl ca-certificates pkg-config libasound2-dev cmake clang dpkg-dev python3 unzip libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libx11-dev libxtst-dev xvfb zlib1g-dev liblzma-dev liblzo2-dev libpng-dev meson ninja-build libgtk-3-dev libcurl4-openssl-dev libsqlite3-dev libicu-dev libbz2-dev libzstd-dev fonts-dejavu-core python3-pil fontconfig util-linux zstd ;;
+            rpm) dnf install -y gcc gcc-c++ git curl ca-certificates pkgconf-pkg-config alsa-lib-devel cmake clang rpm-build python3 unzip sdl2-compat-devel SDL2_image-devel SDL2_mixer-devel SDL2_ttf-devel libX11-devel libXtst-devel xorg-x11-server-Xvfb zlib-devel xz-devel lzo-devel libpng-devel meson ninja-build gtk3-devel libcurl-devel sqlite-devel libicu-devel bzip2-devel libzstd-devel dejavu-sans-fonts dejavu-sans-mono-fonts python3-pillow fontconfig util-linux zstd ;;
             arch) pacman -Syu --noconfirm --needed base-devel git curl alsa-lib cmake clang python unzip sdl2-compat sdl2_image sdl2_mixer sdl2_ttf libx11 libxtst xorg-server-xvfb zlib xz lzo libpng meson ninja gtk3 sqlite icu bzip2 zstd ttf-dejavu python-pillow fontconfig ;;
           esac
       - uses: actions/checkout@v6
@@ -44,18 +44,48 @@ jobs:
           cargo test --locked
           cargo build --release --locked
           target/release/audrune --version
-          bash packaging/build-freedoom.sh assets/freedoom
-          python3 packaging/test-freedoom.py target/release/audrune
-          bash packaging/build-mayor.sh assets/mayor
-          python3 packaging/test-mayor.py target/release/audrune
-          bash packaging/build-choochoo.sh assets/choochoo
-          python3 packaging/test-choochoo.py target/release/audrune
-          bash packaging/build-onemoreturn.sh assets/onemoreturn
-          python3 packaging/test-onemoreturn.py target/release/audrune
-          bash packaging/build-goingup.sh assets/goingup
-          python3 packaging/test-goingup.py target/release/audrune
-          bash packaging/build-lootgoblin.sh assets/lootgoblin
-          python3 packaging/test-lootgoblin.py target/release/audrune
+      - name: Identify build dependency versions
+        id: abi
+        shell: bash
+        run: |
+          case '${{ matrix.format }}' in
+            deb) dpkg-query -W > /tmp/audrune-build-deps ;;
+            rpm) rpm -qa > /tmp/audrune-build-deps ;;
+            arch) pacman -Q > /tmp/audrune-build-deps ;;
+          esac
+          echo "key=$(LC_ALL=C sort /tmp/audrune-build-deps | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v5
+        id: payload
+        with:
+          path: |
+            assets/freedoom
+            assets/mayor
+            assets/choochoo
+            assets/onemoreturn
+            assets/goingup
+            assets/lootgoblin
+          key: audrune-payload-${{ matrix.format }}-${{ steps.abi.outputs.key }}-${{ hashFiles('packaging/build-freedoom.sh', 'packaging/build-mayor.sh', 'packaging/build-choochoo.sh', 'packaging/build-onemoreturn.sh', 'packaging/build-goingup.sh', 'packaging/build-lootgoblin.sh', 'packaging/*-bridge.*', 'packaging/choochoo-x11.c', 'packaging/goingup-font.py', 'packaging/patch-goingup.py') }}
+      - name: Build bundled runtime resources
+        if: steps.payload.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          for game in freedoom mayor choochoo onemoreturn goingup lootgoblin; do
+            bash "packaging/build-$game.sh" "assets/$game"
+          done
+      - uses: actions/cache/save@v5
+        if: steps.payload.outputs.cache-hit != 'true'
+        with:
+          path: |
+            assets/freedoom
+            assets/mayor
+            assets/choochoo
+            assets/onemoreturn
+            assets/goingup
+            assets/lootgoblin
+          key: ${{ steps.payload.outputs.cache-primary-key }}
+      - name: Test bundled runtime resources as a regular user
+        shell: bash
+        run: bash packaging/run-smoke-tests.sh target/release/audrune
       - name: Package
         shell: bash
         run: |

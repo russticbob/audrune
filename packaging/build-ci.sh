@@ -62,12 +62,7 @@ case "$format" in
     audrune --version
     test -s /usr/share/man/man1/audrune.1 || test -s /usr/share/man/man1/audrune.1.gz
     bash packaging/check-payload.sh verify /usr/share/audrune
-    python3 packaging/test-freedoom.py "$(command -v audrune)"
-    python3 packaging/test-mayor.py "$(command -v audrune)"
-    python3 packaging/test-choochoo.py "$(command -v audrune)"
-    python3 packaging/test-onemoreturn.py "$(command -v audrune)"
-    python3 packaging/test-goingup.py "$(command -v audrune)"
-    python3 packaging/test-lootgoblin.py "$(command -v audrune)"
+    bash packaging/run-smoke-tests.sh "$(command -v audrune)"
     dpkg -r audrune
   fi
   portable="audrune-v${version}-linux-x86_64"
@@ -85,9 +80,10 @@ case "$format" in
     extracted="$root/extracted/$portable"
     bash packaging/check-payload.sh verify "$extracted/assets"
     test -s "$extracted/man/man1/audrune.1"
-    for game in freedoom mayor choochoo onemoreturn goingup lootgoblin; do
-      python3 "packaging/test-$game.py" "$extracted/audrune"
-    done
+    # mktemp creates a root-only staging directory; let the test user
+    # traverse this disposable archive extraction without giving write access.
+    chmod a+rx "$root"
+    bash packaging/run-smoke-tests.sh "$extracted/audrune"
   fi
   ;;
  rpm)
@@ -118,12 +114,7 @@ SPEC
     audrune --version
     test -s /usr/share/man/man1/audrune.1 || test -s /usr/share/man/man1/audrune.1.gz
     bash packaging/check-payload.sh verify /usr/share/audrune
-    python3 packaging/test-freedoom.py "$(command -v audrune)"
-    python3 packaging/test-mayor.py "$(command -v audrune)"
-    python3 packaging/test-choochoo.py "$(command -v audrune)"
-    python3 packaging/test-onemoreturn.py "$(command -v audrune)"
-    python3 packaging/test-goingup.py "$(command -v audrune)"
-    python3 packaging/test-lootgoblin.py "$(command -v audrune)"
+    bash packaging/run-smoke-tests.sh "$(command -v audrune)"
     rpm -e audrune
   fi
   ;;
@@ -136,12 +127,7 @@ SPEC
     audrune --version
     test -s /usr/share/man/man1/audrune.1 || test -s /usr/share/man/man1/audrune.1.gz
     bash packaging/check-payload.sh verify /usr/share/audrune
-    python3 packaging/test-freedoom.py "$(command -v audrune)"
-    python3 packaging/test-mayor.py "$(command -v audrune)"
-    python3 packaging/test-choochoo.py "$(command -v audrune)"
-    python3 packaging/test-onemoreturn.py "$(command -v audrune)"
-    python3 packaging/test-goingup.py "$(command -v audrune)"
-    python3 packaging/test-lootgoblin.py "$(command -v audrune)"
+    bash packaging/run-smoke-tests.sh "$(command -v audrune)"
     pacman -R --noconfirm audrune
   fi
   ;;
