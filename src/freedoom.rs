@@ -2,7 +2,7 @@
 //! The game executes in an isolated child process, not in the audio player.
 use crossterm::{
     event::{
-        self, DisableFocusChange, EnableFocusChange, Event, KeyCode, KeyEventKind,
+        self, DisableFocusChange, EnableFocusChange, Event, KeyCode, KeyEvent, KeyEventKind,
         KeyboardEnhancementFlags, ModifierKeyCode, PopKeyboardEnhancementFlags,
         PushKeyboardEnhancementFlags,
     },
@@ -190,7 +190,12 @@ impl GameKeyboard {
             let supported = *self.supported.get_or_insert_with(|| {
                 crossterm::terminal::supports_keyboard_enhancement().unwrap_or(false)
             });
-            if supported {
+            // Crossterm's Windows backend reads Win32 KEY_EVENT records,
+            // including key-up, independently of Kitty keyboard negotiation.
+            // The progressive-protocol probe always returns false on Windows.
+            if cfg!(windows) {
+                self.enhanced = true;
+            } else if supported {
                 let flags = KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
                     | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
                     | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES;
@@ -198,7 +203,7 @@ impl GameKeyboard {
             }
             let _ = execute!(stdout, EnableFocusChange);
         } else {
-            if self.enhanced {
+            if self.enhanced && !cfg!(windows) {
                 let _ = execute!(stdout, PopKeyboardEnhancementFlags);
             }
             let _ = execute!(stdout, DisableFocusChange);
@@ -245,6 +250,67 @@ fn button_for(key: KeyCode) -> Option<u8> {
     })
 }
 
+/// Translate native press/release events to the worker's held input protocol.
+/// Terminals without real releases retain the short-pulse fallback.
+#[derive(Default)]
+struct DoomKeys {
+    pressed: HashSet<KeyCode>,
+}
+impl DoomKeys {
+    fn clear(&mut self) {
+        self.pressed.clear();
+    }
+    fn event(&mut self, key: KeyEvent, enhanced: bool) -> Option<u8> {
+        let code = normalized_key(key.code);
+        let button = button_for(code)?;
+        if !enhanced {
+            return matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+                .then_some(0x40 | button);
+        }
+        match key.kind {
+            KeyEventKind::Press | KeyEventKind::Repeat => {
+                self.pressed.insert(code).then_some(button)
+            }
+            KeyEventKind::Release => {
+                // Releasing one alias (W, Up) must not release the other.
+                let was_pressed = self.pressed.remove(&code);
+                (was_pressed && !self.pressed.iter().any(|key| button_for(*key) == Some(button)))
+                    .then_some(0x80 | button)
+            }
+        }
+    }
+}
+
+pub const GAME_SIZE_KEY_LABEL: &str = if cfg!(windows) { "F9" } else { "F11" };
+pub fn is_resize_key(code: KeyCode) -> bool {
+    code == KeyCode::F(11) || (cfg!(windows) && code == KeyCode::F(9))
+}
+
+// Win32 autorepeat arrives as another Press, not Repeat. Track resize keys
+// across focus transitions so holding F9 never oscillates the pane size.
+#[derive(Default)]
+struct ResizeGate {
+    held: HashSet<KeyCode>,
+}
+impl ResizeGate {
+    fn clear(&mut self) {
+        self.held.clear();
+    }
+    fn event(&mut self, key: KeyEvent, native_releases: bool) -> bool {
+        if !native_releases {
+            return key.kind == KeyEventKind::Press;
+        }
+        match key.kind {
+            KeyEventKind::Press => self.held.insert(key.code),
+            KeyEventKind::Repeat => false,
+            KeyEventKind::Release => {
+                self.held.remove(&key.code);
+                false
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GameKind { Doom, Mayor, Train, Civ, Tower, Flare }
 impl GameKind {
@@ -279,6 +345,7 @@ pub(crate) fn ui_debug(message: std::fmt::Arguments<'_>) {
 }
 pub struct Game {
     focus_gate: Arc<Mutex<FocusGate>>,
+    resize_gate: Arc<Mutex<ResizeGate>>,
     kind: GameKind,
     viewport: Arc<Mutex<Option<crate::choochoo::Viewport>>>,
     child: Child,
@@ -347,6 +414,7 @@ impl Game {
         });
         Ok(Self {
             focus_gate: Arc::new(Mutex::new(FocusGate::default())),
+            resize_gate: Arc::new(Mutex::new(ResizeGate::default())),
             kind,
             viewport: Arc::new(Mutex::new(None)),
             child,
@@ -363,6 +431,7 @@ impl Game {
     }
     pub fn clear_keys(&self) {
         reset_input(&self.input, self.kind);
+        self.resize_gate.lock().unwrap_or_else(|e| e.into_inner()).clear();
     }
     pub fn set_viewport(&self, viewport: Option<crate::choochoo::Viewport>) {
         *self.viewport.lock().unwrap_or_else(|e|e.into_inner())=viewport;
@@ -370,8 +439,11 @@ impl Game {
     pub fn request_focus_toggle(&self) -> bool {
         self.focus_gate.lock().unwrap_or_else(|e|e.into_inner()).accept(Instant::now())
     }
+    pub fn request_resize(&self, key: KeyEvent) -> bool {
+        self.resize_gate.lock().unwrap_or_else(|e| e.into_inner()).event(key, cfg!(windows))
+    }
     pub fn start_input(&self, enhanced: bool, pixel_mouse: bool) -> GameInput {
-        GameInput::start(self.input.clone(), enhanced, self.kind, self.viewport.clone(), pixel_mouse, self.focus_gate.clone())
+        GameInput::start(self.input.clone(), enhanced, self.kind, self.viewport.clone(), pixel_mouse, self.focus_gate.clone(), self.resize_gate.clone())
     }
 }
 impl Drop for Game {
@@ -415,7 +487,7 @@ pub struct GameInput {
     pixel_mouse: bool,
 }
 impl GameInput {
-    fn start(input: Arc<Mutex<Option<ChildStdin>>>, enhanced: bool, kind: GameKind, viewport: Arc<Mutex<Option<crate::choochoo::Viewport>>>, pixel_mouse: bool, focus_gate: Arc<Mutex<FocusGate>>) -> Self {
+    fn start(input: Arc<Mutex<Option<ChildStdin>>>, enhanced: bool, kind: GameKind, viewport: Arc<Mutex<Option<crate::choochoo::Viewport>>>, pixel_mouse: bool, focus_gate: Arc<Mutex<FocusGate>>, resize_gate: Arc<Mutex<ResizeGate>>) -> Self {
         let mouse = kind.is_mouse();
         let pixel_mouse = mouse && pixel_mouse;
         if mouse {
@@ -431,7 +503,7 @@ impl GameInput {
             if debug {
                 ui_debug(format_args!("[game input] keyboard mode: {}", if enhanced { "held/released" } else { "pulse fallback" }));
             }
-            let mut pressed = HashSet::<KeyCode>::new();
+            let mut doom_keys = DoomKeys::default();
             while !should_stop.load(Ordering::Acquire) {
                 match event::poll(Duration::from_millis(10)) {
                     Ok(true) => {}
@@ -446,7 +518,8 @@ impl GameInput {
                 }
                 match event::read() {
                     Ok(Event::FocusLost) => {
-                        pressed.clear();
+                        doom_keys.clear();
+                        resize_gate.lock().unwrap_or_else(|e| e.into_inner()).clear();
                         reset_input(&input, kind);
                     }
                     Ok(Event::Mouse(mouse)) if kind.is_mouse() => {
@@ -472,14 +545,13 @@ impl GameInput {
                                 let _ = tx.send(GameAction::Close);
                                 break;
                             }
-                            (KeyCode::F(11), KeyEventKind::Press) => {
-                                let _ = tx.send(GameAction::ToggleSize);
-                                continue;
-                            }
                             _ => {}
                         }
-                        if key.code == KeyCode::Char('+') && !kind.is_mouse() && key.kind == KeyEventKind::Press {
-                            let _ = tx.send(GameAction::ToggleSize); continue;
+                        if is_resize_key(key.code) || (key.code == KeyCode::Char('+') && !kind.is_mouse()) {
+                            if resize_gate.lock().unwrap_or_else(|e| e.into_inner()).event(key, cfg!(windows)) {
+                                let _ = tx.send(GameAction::ToggleSize);
+                            }
+                            continue;
                         }
                         if kind == GameKind::Flare {
                             if let Some(packet)=crate::choochoo::flare_key(key,enhanced) { send_packet(&input,&packet); }
@@ -495,25 +567,8 @@ impl GameInput {
                             }
                             continue;
                         }
-                        let code = normalized_key(key.code);
-                        let Some(button) = button_for(code) else {
-                            continue;
-                        };
-                        let message = if !enhanced {
-                            matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
-                                .then_some(0x40 | button)
-                        } else {
-                            match key.kind {
-                                KeyEventKind::Press | KeyEventKind::Repeat => {
-                                    pressed.insert(code).then_some(button)
-                                }
-                                KeyEventKind::Release => {
-                                    pressed.remove(&code);
-                                    (!pressed.iter().any(|key| button_for(*key) == Some(button)))
-                                        .then_some(0x80 | button)
-                                }
-                            }
-                        };
+                        let button = button_for(key.code).unwrap_or(0);
+                        let message = doom_keys.event(key, enhanced);
                         if let Some(byte) = message {
                             send_button(&input, byte);
                             if debug {
@@ -1042,6 +1097,48 @@ pub fn worker() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_held_inputs_survive_repeat_and_release_independently() {
+        use crossterm::event::KeyModifiers;
+        let press = |code| KeyEvent::new_with_kind(code, KeyModifiers::NONE, KeyEventKind::Press);
+        let release = |code| KeyEvent::new_with_kind(code, KeyModifiers::NONE, KeyEventKind::Release);
+        let mut keys = DoomKeys::default();
+        let now = Instant::now();
+        let mut buttons = Buttons::new(now);
+        for code in [KeyCode::Char('w'), KeyCode::Right, KeyCode::Char(' ')] {
+            buttons.event(keys.event(press(code), true).unwrap(), now);
+            assert_eq!(keys.event(press(code), true), None);
+        }
+        assert_eq!(buttons.mask(now + Duration::from_secs(1)), (1 << 4) | (1 << 7) | (1 << 9));
+        buttons.event(keys.event(press(KeyCode::Up), true).unwrap(), now);
+        assert_eq!(keys.event(release(KeyCode::Char('w')), true), None);
+        buttons.event(keys.event(release(KeyCode::Up), true).unwrap(), now);
+        assert_eq!(buttons.mask(now + Duration::from_secs(1)), (1 << 7) | (1 << 9));
+        buttons.event(keys.event(release(KeyCode::Right), true).unwrap(), now);
+        buttons.event(keys.event(release(KeyCode::Char(' ')), true).unwrap(), now);
+        assert_eq!(buttons.mask(now + Duration::from_secs(1)), 0);
+        keys.clear();
+        assert_eq!(keys.event(release(KeyCode::Char('w')), true), None);
+        assert_eq!(keys.event(press(KeyCode::Char('w')), false), Some(0x44));
+    }
+
+    #[test]
+    fn native_resize_key_toggles_once_per_physical_press() {
+        use crossterm::event::KeyModifiers;
+        let mut gate = ResizeGate::default();
+        let press = KeyEvent::new_with_kind(KeyCode::F(9), KeyModifiers::NONE, KeyEventKind::Press);
+        let release = KeyEvent::new_with_kind(KeyCode::F(9), KeyModifiers::NONE, KeyEventKind::Release);
+        assert!(gate.event(press, true));
+        assert!(!gate.event(press, true)); // Win32 sends repeated presses
+        assert!(!gate.event(release, true));
+        assert!(gate.event(press, true));
+        gate.clear(); // terminal focus lost
+        assert!(gate.event(press, true));
+        assert_eq!(is_resize_key(KeyCode::F(9)), cfg!(windows));
+        assert!(is_resize_key(KeyCode::F(11)));
+        assert_eq!(GAME_SIZE_KEY_LABEL, if cfg!(windows) { "F9" } else { "F11" });
+    }
+
     #[test]
     fn only_native_game_graphics_are_supported() {
         use ratatui_image::picker::ProtocolType;

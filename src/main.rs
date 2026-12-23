@@ -1484,7 +1484,7 @@ fn run(
             if let Some(error) = &game_error {
                 info_lines.insert(2, Line::from(format!("{game_name}: {error}")));
             } else if game.is_some() && !show_cover {
-                info_lines.insert(2, Line::from(format!("{game_name}: F11 enlarge · Tab music")));
+                info_lines.insert(2, Line::from(format!("{game_name}: {} enlarge · Tab music", freedoom::GAME_SIZE_KEY_LABEL)));
             } else if game_controls && game_kind == Some(freedoom::GameKind::Doom) && !game_keyboard.enhanced() {
                 info_lines.insert(2, Line::from("Freedoom: limited keyboard support (try Kitty or foot)"));
             }
@@ -1537,7 +1537,7 @@ fn run(
             if let Some(artwork_area) = artwork_area {
                 let border = Block::default()
                     .title(if game.is_some() {
-                        format!(" {} · {} ", game_name.to_uppercase(), if game_expanded { "F11 SHRINK" } else if game_focused { "F11 ENLARGE" } else { "TAB" })
+                        format!(" {} · {} ", game_name.to_uppercase(), if game_expanded { format!("{} SHRINK", freedoom::GAME_SIZE_KEY_LABEL) } else if game_focused { format!("{} ENLARGE", freedoom::GAME_SIZE_KEY_LABEL) } else { "TAB".into() })
                     } else { " COVER ".to_string() })
                     .borders(Borders::ALL)
                     .border_style(Style::default().fg(if game_focused { theme.accent } else { theme.border }));
@@ -1643,10 +1643,16 @@ fn run(
             let footer_options: &[&str] = if game.is_some() { &game_options } else { &footer_options };
             let footer_text = footer_options
                 .iter()
+                .map(|&text| {
+                    if cfg!(windows) && game.is_some() {
+                        std::borrow::Cow::Owned(text.replace("F11", freedoom::GAME_SIZE_KEY_LABEL))
+                    } else {
+                        std::borrow::Cow::Borrowed(text)
+                    }
+                })
                 .find(|text| text.chars().count() <= footer_width)
-                .copied()
-                .unwrap_or("");
-            let footer = Paragraph::new(footer_text)
+                .unwrap_or_default();
+            let footer = Paragraph::new(footer_text.as_ref())
                 .style(Style::default().fg(theme.muted))
                 .block(Block::default().borders(Borders::ALL));
             frame.render_widget(footer, sections[2]);
@@ -1905,6 +1911,9 @@ Y: import | N: skip session | I: ignore forever",
             continue;
         }
         if let Event::Key(key) = event {
+            if key.kind == KeyEventKind::Release && (freedoom::is_resize_key(key.code) || key.code == KeyCode::Char('+')) {
+                if let Some(game) = game.as_ref() { let _ = game.request_resize(key); }
+            }
             if key.code == KeyCode::Tab && key.kind == KeyEventKind::Repeat {
                 if let Some(game)=game.as_ref() { let _=game.request_focus_toggle(); }
                 continue;
@@ -2132,7 +2141,9 @@ Y: import | N: skip session | I: ignore forever",
                 KeyCode::Tab if game.is_some() => {
                     if game.as_ref().is_some_and(|g|g.request_focus_toggle()) {game_focused=true;}
                 },
-                KeyCode::F(11) | KeyCode::Char('+') if game.is_some() => game_expanded = !game_expanded,
+                code if (freedoom::is_resize_key(code) || code == KeyCode::Char('+')) && game.is_some() => {
+                    if game.as_ref().is_some_and(|g| g.request_resize(key)) { game_expanded = !game_expanded; }
+                },
                 KeyCode::Char('D') if game_kind.is_some() => {
                     game_error = None;
                     if game.is_some() {
