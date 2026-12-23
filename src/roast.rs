@@ -45,6 +45,12 @@ struct SystemProfile {
 
 impl SystemProfile {
     fn detect() -> Self {
+        if cfg!(windows) {
+            return Self {
+                distro: "Windows".into(), distro_id: "windows".into(), desktop: "Windows".into(),
+                terminal: if env::var_os("WT_SESSION").is_some() { "Windows Terminal".into() } else { env_text("TERM_PROGRAM").unwrap_or_else(|| "Windows Console".into()) },
+            };
+        }
         let release = fs::read_to_string("/etc/os-release")
             .or_else(|_| fs::read_to_string("/usr/lib/os-release"))
             .unwrap_or_default();

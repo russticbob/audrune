@@ -124,7 +124,7 @@ func main() {
     lock,err:=os.OpenFile(filepath.Join(state,"session.lock"),os.O_CREATE|os.O_RDWR,0600)
     if err!=nil {logger.Fatal(err)}
     defer lock.Close()
-    if err=syscall.Flock(int(lock.Fd()),syscall.LOCK_EX|syscall.LOCK_NB);err!=nil {logger.Fatal("another tower session is already running")}
+    if err=lockSession(lock);err!=nil {logger.Fatal("another tower session is already running")}
     path:=filepath.Join(state,"tower.json")
     launcher:=&ui.Launcher{
         SaveInfo:ui.SaveSummary(path),

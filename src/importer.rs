@@ -73,7 +73,8 @@ fn safe_component(value: &str) -> String {
     if clean.is_empty() {
         "Unknown".into()
     } else {
-        clean.chars().take(60).collect()
+        let value: String = clean.chars().take(60).collect();
+        if crate::platform::valid_filename(&value) { value } else { format!("_{}", value.trim_end_matches([' ', '.'])) }
     }
 }
 // Compare decoded samples, not container metadata. Unsupported audio is never assumed identical.

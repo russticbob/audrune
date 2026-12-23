@@ -18,13 +18,20 @@ cd "$work/src"
 python3 "$root/packaging/patch-goingup.py"
 mkdir -p cmd/goingup
 cp "$root/packaging/goingup-bridge.go" cmd/goingup/main.go
+cp "$root/packaging/goingup-lock-unix.go" cmd/goingup/lock_unix.go
+cp "$root/packaging/goingup-lock-windows.go" cmd/goingup/lock_windows.go
 font=$(fc-match -f '%{file}' 'DejaVu Sans Mono')
 test -n "$font"
 case "$font" in *DejaVuSansMono.ttf) ;; *) echo 'DejaVu Sans Mono font missing' >&2; exit 1;; esac
 python3 "$root/packaging/goingup-font.py" "$font" cmd/goingup/glyphs.bin
 gofmt -w cmd/goingup/main.go internal/ui/app.go internal/ui/input.go internal/ui/splash.go internal/term/input.go
 go mod vendor
-CGO_ENABLED=0 go build -mod=vendor -trimpath -buildvcs=false -ldflags="-s -w" -o "$out/tower" ./cmd/goingup
+target=tower
+if [[ "${AUDRUNE_TARGET_OS:-linux}" == windows ]]; then
+  target=tower.exe
+  export GOOS=windows GOARCH=amd64
+fi
+CGO_ENABLED=0 go build -mod=vendor -trimpath -buildvcs=false -ldflags="-s -w" -o "$out/$target" ./cmd/goingup
 install -m644 LICENSE "$out/LICENSE"
 # Record the upstream version and the full adapted source, including dependency licenses.
 printf '%s\n' "$commit" > "$out/UPSTREAM-COMMIT"

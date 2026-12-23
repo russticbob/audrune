@@ -2,10 +2,9 @@
 use crossterm::event::KeyCode;
 use image::{Rgb, RgbImage};
 use std::{
-    ffi::{CString, c_char, c_void},
+    ffi::{c_char, c_void},
     fs,
     io::{self, Read},
-    os::{fd::FromRawFd, unix::ffi::OsStrExt},
     path::PathBuf,
     sync::mpsc,
     thread,
@@ -13,10 +12,7 @@ use std::{
 };
 
 pub fn paths() -> io::Result<(PathBuf, PathBuf)> {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|v| PathBuf::from(v).join(".local/share")))
+    let base = crate::platform::data_base()
         .ok_or_else(|| io::Error::other("No data directory"))?;
     let state = base.join("audrune/mayor");
     let exe = std::env::current_exe()?;
@@ -34,7 +30,7 @@ pub fn paths() -> io::Result<(PathBuf, PathBuf)> {
     }
     let assets = candidates
         .into_iter()
-        .find(|p| p.join("mayor_core.so").is_file() && p.join("tiles.png").is_file())
+        .find(|p| p.join(crate::platform::MAYOR_LIBRARY).is_file() && p.join("tiles.png").is_file())
         .ok_or_else(|| {
             io::Error::other("Mayor resources missing. Reinstall the complete Audrune package.")
         })?;
@@ -154,24 +150,14 @@ pub fn worker() -> io::Result<()> {
     let save = state.join("city.cty");
     let temp = state.join("city.cty.tmp");
     let cpath =
-        |p: &std::path::Path| CString::new(p.as_os_str().as_bytes()).map_err(io::Error::other);
+        |p: &std::path::Path| crate::platform::c_path(p);
     let save_c = cpath(&save)?;
     let temp_c = cpath(&temp)?;
     let seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs() as i32;
-    let mut out = unsafe {
-        let fd = libc::dup(libc::STDOUT_FILENO);
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let file = fs::File::from_raw_fd(fd);
-        if libc::dup2(libc::STDERR_FILENO, libc::STDOUT_FILENO) < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        file
-    };
+    let mut out = crate::platform::reserve_frame_stdout()?;
     let (tx, rx) = mpsc::sync_channel(64);
     thread::spawn(move || {
         let mut input = io::stdin().lock();
@@ -184,7 +170,7 @@ pub fn worker() -> io::Result<()> {
     });
     unsafe {
         let lib =
-            libloading::Library::new(assets.join("mayor_core.so")).map_err(io::Error::other)?;
+            libloading::Library::new(assets.join(crate::platform::MAYOR_LIBRARY)).map_err(io::Error::other)?;
         macro_rules! sym {
             ($n:literal,$t:ty) => {
                 *lib.get::<$t>(concat!($n, "\0").as_bytes())

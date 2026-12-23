@@ -9,6 +9,7 @@ mod locations;
 mod manager;
 mod mayor;
 mod mpris;
+mod platform;
 mod player;
 mod roast;
 mod themes;
@@ -16,7 +17,7 @@ mod themes;
 use clap::Parser;
 
 #[derive(Debug, Parser)]
-#[command(name = "audrune", version, about = "A terminal music player for Linux")]
+#[command(name = "audrune", version, about = "A terminal music player")]
 struct Cli {
     /// Import a local M3U or M3U8 playlist and exit
     #[arg(short = 'i', long = "import", value_name = "FILE")]
@@ -590,8 +591,7 @@ fn advance(app: &mut App, audio: &mut player::AudioPlayer, music: &MusicLibrary<
 
 // M3U8 playlists are portable UTF-8 files with absolute music paths.
 fn playlist_directory() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-        .join("Music")
+    platform::music_dir().unwrap_or_else(|| PathBuf::from("Music"))
         .join("Playlists")
 }
 
@@ -601,6 +601,7 @@ fn valid_playlist_name(name: &str) -> bool {
         && name != ".."
         && !name.starts_with('.')
         && !name.contains(['/', '\\', '\n', '\r'])
+        && platform::valid_filename(name)
         && !name.chars().any(|c| c.is_control())
 }
 
@@ -940,10 +941,10 @@ fn run(
     let mut show_eq = false;
     let mut eq_selected = 0;
     let mut pending_import: Option<PathBuf> = None;
-    let mut pending_delete: Option<(PathBuf, fs::Metadata, importer::ImportResult)> = None;
+    let mut pending_delete: Option<(PathBuf, platform::OriginalDownload, importer::ImportResult)> = None;
     let mut import_job = None::<(
         PathBuf,
-        Option<fs::Metadata>,
+        Option<platform::OriginalDownload>,
         std::sync::mpsc::Receiver<io::Result<importer::ImportResult>>,
     )>;
     let mut seen_imports = std::collections::HashSet::new();
@@ -1082,7 +1083,7 @@ fn run(
                         let extras = result.preserved_entries;
                         let retained = result.retained_entries;
                         if result.has_processed_audio() {
-                            if let Some(meta) = original.filter(|m| m.is_file()) {
+                            if let Some(meta) = original {
                                 pending_delete = Some((path.clone(), meta, result));
                             }
                         }
@@ -1110,8 +1111,8 @@ fn run(
             && app.pending_playlist_action.is_none()
         {
             next_import_scan = std::time::Instant::now() + Duration::from_secs(5);
-            if let Some(home) = std::env::var_os("HOME") {
-                if let Ok(paths) = importer::candidates(&PathBuf::from(home).join("Downloads")) {
+            if let Some(downloads) = platform::downloads_dir() {
+                if let Ok(paths) = importer::candidates(&downloads) {
                     pending_import = paths
                         .into_iter()
                         .find(|p| !seen_imports.contains(p) && !importer::ignored(p));
@@ -2024,18 +2025,7 @@ Y: import | N: skip session | I: ignore forever",
             if let Some((path, original, _)) = &pending_delete {
                 match key.code {
                     KeyCode::Char('y') | KeyCode::Char('Y') => {
-                        use std::os::unix::fs::MetadataExt;
-                        app.status = match fs::symlink_metadata(path).and_then(|now| {
-                            if !now.is_file()
-                                || now.dev() != original.dev()
-                                || now.ino() != original.ino()
-                                || now.len() != original.len()
-                                || now.modified()? != original.modified()?
-                            {
-                                return Err(io::Error::other("Download changed; keeping original"));
-                            }
-                            fs::remove_file(path)
-                        }) {
+                        app.status = match original.remove_if_unchanged(path) {
                             Ok(()) => "Original download deleted.".into(),
                             Err(e) => format!("Download not deleted: {e}"),
                         };
@@ -2052,7 +2042,7 @@ Y: import | N: skip session | I: ignore forever",
             if let Some(path) = pending_import.clone() {
                 match key.code {
                     KeyCode::Char('y') | KeyCode::Char('Y') => {
-                        let original = fs::symlink_metadata(&path).ok();
+                        let original = platform::OriginalDownload::capture(&path).ok();
                         let (tx, rx) = std::sync::mpsc::channel();
                         let source = path.clone();
                         std::thread::spawn(move || {

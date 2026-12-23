@@ -1,11 +1,10 @@
 //! Launch the bundled standalone Go simulation over the existing frame/input protocol.
-use std::{fs, io, os::unix::process::CommandExt, path::PathBuf, process::Command};
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
+use std::{fs, io, path::PathBuf, process::Command};
 
 pub fn paths() -> io::Result<(PathBuf, PathBuf)> {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|v| PathBuf::from(v).join(".local/share")))
+    let base = crate::platform::data_base()
         .ok_or_else(|| io::Error::other("No data directory"))?;
     let state = base.join("audrune/goingup");
     let exe = std::env::current_exe()?;
@@ -19,7 +18,7 @@ pub fn paths() -> io::Result<(PathBuf, PathBuf)> {
             }
         }
     }
-    let assets = candidates.into_iter().find(|p| p.join("tower").is_file())
+    let assets = candidates.into_iter().find(|p| p.join(crate::platform::TOWER_BINARY).is_file())
         .ok_or_else(|| io::Error::other("Tower payload missing. Reinstall the complete Audrune package."))?;
     fs::create_dir_all(&state)?;
     Ok((assets.canonicalize()?, state.canonicalize()?))
@@ -28,5 +27,10 @@ pub fn paths() -> io::Result<(PathBuf, PathBuf)> {
 pub fn worker() -> io::Result<()> {
     let (assets,state) = paths()?;
     // Replace this worker process, so Audrune directly owns the game's pipes and lifetime.
-    Err(Command::new(assets.join("tower")).arg(&state).current_dir(&state).exec())
+    let mut cmd = Command::new(assets.join(crate::platform::TOWER_BINARY));
+    cmd.arg(&state).current_dir(&state);
+    #[cfg(unix)]
+    return Err(cmd.exec());
+    #[cfg(windows)]
+    return if cmd.status()?.success() { Ok(()) } else { Err(io::Error::other("Tower worker exited with an error")) };
 }

@@ -24,7 +24,7 @@ impl Manager {
             browsing: false,
             shortcuts: false,
             shortcut_labels: vec![],
-            dir: PathBuf::from("/"),
+            dir: crate::platform::home_dir().unwrap_or_default(),
             children: vec![],
             message: String::new(),
         })
@@ -33,24 +33,7 @@ impl Manager {
         self.shortcuts = true;
         self.children.clear();
         self.shortcut_labels.clear();
-        let mut drives = Vec::new();
-        if let Ok(mounts) = fs::read_to_string("/proc/self/mountinfo") {
-            for line in mounts.lines() {
-                let fields: Vec<_> = line.split_whitespace().collect();
-                if fields.len() < 6 {
-                    continue;
-                }
-                let path = PathBuf::from(fields[4].replace("\\040", " ").replace("\\134", "\\"));
-                if (path.starts_with("/mnt")
-                    || path.starts_with("/media")
-                    || path.starts_with("/run/media"))
-                    && path.is_dir()
-                    && !drives.contains(&path)
-                {
-                    drives.push(path);
-                }
-            }
-        }
+        let mut drives = crate::platform::drives();
         drives.sort();
         for path in drives {
             self.shortcut_labels.push(format!(
@@ -62,15 +45,14 @@ impl Manager {
             ));
             self.children.push(path);
         }
-        let home = std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .unwrap_or(PathBuf::from("/"));
+        let home = crate::platform::home_dir();
         for (label, path) in [
-            ("Music", home.join("Music")),
-            ("Home", home.clone()),
-            ("Downloads", home.join("Downloads")),
-            ("Filesystem", PathBuf::from("/")),
+            ("Music", crate::platform::music_dir()),
+            ("Home", home),
+            ("Downloads", crate::platform::downloads_dir()),
+            ("Filesystem", if cfg!(windows) { None } else { Some(PathBuf::from("/")) }),
         ] {
+            let Some(path) = path else { continue; };
             if path.is_dir() {
                 self.shortcut_labels.push(format!("[LOCATION] {label}"));
                 self.children.push(path);

@@ -12,8 +12,15 @@ git init -q "$work/prboom"
 git -C "$work/prboom" fetch --quiet --depth 1 https://github.com/libretro/libretro-prboom.git "$revision"
 git -C "$work/prboom" checkout -q --detach FETCH_HEAD
 test "$(git -C "$work/prboom" rev-parse HEAD)" = "$revision"
-make -C "$work/prboom" -j"${AUDRUNE_BUILD_JOBS:-2}" platform=unix HAVE_HW_RENDER=0 HAVE_HW_GL=0 HAVE_HW_VULKAN=0 >"$work/build.log" 2>&1 || { tail -80 "$work/build.log"; exit 1; }
-install -m755 "$work/prboom/prboom_libretro.so" "$work/payload/"
+platform=unix
+core=prboom_libretro.so
+if [[ "${AUDRUNE_TARGET_OS:-linux}" == windows ]]; then
+    platform=win
+    core=prboom_libretro.dll
+    export CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++ AR=x86_64-w64-mingw32-ar
+fi
+make -C "$work/prboom" -j"${AUDRUNE_BUILD_JOBS:-2}" CC="${CC:-cc}" CXX="${CXX:-c++}" AR="${AR:-ar}" platform="$platform" HAVE_HW_RENDER=0 HAVE_HW_GL=0 HAVE_HW_VULKAN=0 >"$work/build.log" 2>&1 || { tail -80 "$work/build.log"; exit 1; }
+install -m755 "$work/prboom/$core" "$work/payload/"
 install -m644 "$work/prboom/prboom.wad" "$work/payload/"
 install -m644 "$work/prboom/COPYING" "$work/payload/prboom-COPYING.txt"
 install -m644 "$work/prboom/AUTHORS" "$work/payload/prboom-AUTHORS.txt"
@@ -32,11 +39,11 @@ install -m644 "$data/CREDITS.txt" "$work/payload/freedoom-CREDITS.txt"
 {
     printf 'Freedoom Phase 1 %s: https://github.com/freedoom/freedoom/releases/tag/v%s\n' "$version" "$version"
     printf 'PrBoom libretro: https://github.com/libretro/libretro-prboom/tree/%s\n' "$revision"
-    printf 'PrBoom corresponding source is included as prboom-source.tar.gz. Built with make platform=unix HAVE_HW_RENDER=0 HAVE_HW_GL=0 HAVE_HW_VULKAN=0. See the included upstream license and author notices.\n'
+    printf 'PrBoom corresponding source is included as prboom-source.tar.gz. Built with make platform=%s HAVE_HW_RENDER=0 HAVE_HW_GL=0 HAVE_HW_VULKAN=0. See the included upstream license and author notices.\n' "$platform"
 } >"$work/payload/THIRD-PARTY.txt"
 mkdir -p "$out"
-install -m755 "$work/payload/prboom_libretro.so" "$out/"
+install -m755 "$work/payload/$core" "$out/"
 for file in "$work/payload/"*; do
-    [[ "$(basename "$file")" == prboom_libretro.so ]] || install -m644 "$file" "$out/"
+    [[ "$(basename "$file")" == "$core" ]] || install -m644 "$file" "$out/"
 done
 printf 'Prepared payload: %s\n' "$out"

@@ -15,7 +15,6 @@ use std::{
     ffi::{CStr, CString, c_char, c_void},
     fs::File,
     io::{self, Read, Write},
-    os::{fd::FromRawFd, unix::ffi::OsStrExt},
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
@@ -131,14 +130,11 @@ impl Drop for KittyVideo {
 }
 
 fn data_dir() -> io::Result<PathBuf> {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .filter(|p| !p.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".local/share")))
+    let base = crate::platform::data_base()
         .ok_or_else(|| io::Error::other("No data directory"))?;
     Ok(base.join("audrune/freedoom"))
 }
-const GAME_FILES: [&str; 3] = ["prboom_libretro.so", "prboom.wad", "freedoom1.wad"];
+const GAME_FILES: [&str; 3] = [crate::platform::PRBOOM_LIBRARY, "prboom.wad", "freedoom1.wad"];
 
 struct GamePaths {
     assets: PathBuf,
@@ -271,8 +267,7 @@ impl FocusGate {
 }
 pub(crate) fn ui_debug(message: std::fmt::Arguments<'_>) {
     if std::env::var_os("AUDRUNE_GAME_DEBUG").is_none() { return; }
-    let base = std::env::var_os("XDG_STATE_HOME").filter(|v|!v.is_empty()).map(PathBuf::from)
-        .or_else(||std::env::var_os("HOME").map(|v|PathBuf::from(v).join(".local/state")));
+    let base = crate::platform::state_base();
     if let Some(base)=base {
         let dir=base.join("audrune");
         if std::fs::create_dir_all(&dir).is_ok() {
@@ -318,8 +313,17 @@ impl Game {
             GameKind::Tower => (crate::goingup::paths()?.1, "--goingup-worker"),
             GameKind::Flare => { crate::choochoo::xvfb()?; (crate::choochoo::paths(kind)?.1, "--lootgoblin-worker") },
         };
-        let mut command = Command::new(std::env::current_exe()?);
-        command.arg(flag).current_dir(&state);
+        let mut command = if cfg!(windows) && kind == GameKind::Tower {
+            let (assets, _) = crate::goingup::paths()?;
+            let mut cmd = Command::new(assets.join(crate::platform::TOWER_BINARY));
+            cmd.arg(&state);
+            cmd
+        } else {
+            let mut cmd = Command::new(std::env::current_exe()?);
+            cmd.arg(flag);
+            cmd
+        };
+        command.current_dir(&state);
         configure_worker_stdio(
             &mut command,
             &state,
@@ -859,10 +863,10 @@ unsafe extern "C" fn input_state(port: u32, device: u32, _: u32, id: u32) -> i16
 
 pub fn worker() -> io::Result<()> {
     let paths = game_paths()?;
-    let core_path = paths.assets.join("prboom_libretro.so");
+    let core_path = paths.assets.join(crate::platform::PRBOOM_LIBRARY);
     let wad_path = paths.assets.join("freedoom1.wad");
     let cpath = |path: &std::path::Path| {
-        CString::new(path.as_os_str().as_bytes()).map_err(io::Error::other)
+        crate::platform::c_path(path)
     };
     let wad = cpath(&wad_path)?;
     let assets_directory = cpath(&paths.assets)?;
@@ -883,17 +887,7 @@ pub fn worker() -> io::Result<()> {
     });
     // Reserve the original stdout for binary frames. Any upstream engine
     // printf/log messages then go to stderr, never into the frame stream.
-    let mut out = unsafe {
-        let fd = libc::dup(libc::STDOUT_FILENO);
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let out = File::from_raw_fd(fd);
-        if libc::dup2(libc::STDERR_FILENO, libc::STDOUT_FILENO) < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        out
-    };
+    let mut out = crate::platform::reserve_frame_stdout()?;
     let running = Arc::new(AtomicBool::new(true));
     let alive = running.clone();
     let keys = Arc::new(Mutex::new(Buttons::new(Instant::now())));
@@ -1137,11 +1131,25 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
+    fn worker_test_command() -> Command {
+        #[cfg(unix)]
+        {
+            let mut command = Command::new("sh");
+            command.args(["-c", "printf frame; printf engine-log >&2"]);
+            command
+        }
+        #[cfg(windows)]
+        {
+            let mut command = Command::new("powershell.exe");
+            command.args(["-NoProfile", "-NonInteractive", "-Command", "[Console]::Out.Write('frame'); [Console]::Error.Write('engine-log')"]);
+            command
+        }
+    }
+
     #[test]
     fn worker_logs_never_inherit_terminal() {
         // Simulate native engine logs while preserving the binary frame pipe.
-        let mut command = Command::new("sh");
-        command.args(["-c", "printf frame; printf engine-log >&2"]);
+        let mut command = worker_test_command();
         configure_worker_stdio(&mut command, std::path::Path::new("."), false).unwrap();
         let output = command.output().unwrap();
         assert!(output.status.success());
@@ -1153,8 +1161,7 @@ mod tests {
             std::process::id()
         ));
         std::fs::create_dir(&dir).unwrap();
-        let mut command = Command::new("sh");
-        command.args(["-c", "printf frame; printf engine-log >&2"]);
+        let mut command = worker_test_command();
         configure_worker_stdio(&mut command, &dir, true).unwrap();
         let output = command.output().unwrap();
         assert!(output.status.success());

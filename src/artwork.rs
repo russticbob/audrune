@@ -99,10 +99,7 @@ pub fn set_online(enabled: bool) -> std::io::Result<()> {
 }
 fn cache_path(artist: &str, album: &str) -> Option<std::path::PathBuf> {
     use sha2::{Digest, Sha256};
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .filter(|p| !p.is_empty())
-        .map(std::path::PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|p| std::path::PathBuf::from(p).join(".cache")))?;
+    let base = crate::platform::cache_base()?;
     let key =
         serde_json::to_vec(&(artist.trim().to_lowercase(), album.trim().to_lowercase())).ok()?;
     Some(base.join("audrune/artwork").join(format!(
@@ -114,10 +111,7 @@ fn cache_path(artist: &str, album: &str) -> Option<std::path::PathBuf> {
         )))
 }
 fn release_id_path(artist: &str, album: &str) -> Option<std::path::PathBuf> {
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .filter(|p| !p.is_empty())
-        .map(std::path::PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|p| std::path::PathBuf::from(p).join(".cache")))?;
+    let base = crate::platform::cache_base()?;
     use sha2::{Digest, Sha256};
     let key =
         serde_json::to_vec(&(artist.trim().to_lowercase(), album.trim().to_lowercase())).ok()?;
@@ -160,10 +154,7 @@ pub fn cached(artist: &str, album: &str) -> Option<DynamicImage> {
 /// Materialize artwork for desktop media integrations as a stable local file URL.
 pub fn mpris_art_url(track: &Path, artist: &str, album: &str) -> Option<String> {
     use sha2::{Digest, Sha256};
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .filter(|p| !p.is_empty())
-        .map(std::path::PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|p| std::path::PathBuf::from(p).join(".cache")))?;
+    let base = crate::platform::cache_base()?;
     let demo = track.file_name().is_some_and(|n| n == "audrune-demo.flac");
     let image = resolve(track)
         .or_else(|| {

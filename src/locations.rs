@@ -1,11 +1,7 @@
-use std::{env, fs, io, path::PathBuf};
+use std::{fs, io, path::PathBuf};
 
 pub(crate) fn config_path() -> io::Result<PathBuf> {
-    let base = env::var_os("XDG_CONFIG_HOME")
-        .filter(|p| !p.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))
-        .ok_or_else(|| io::Error::other("No configuration directory"))?;
+    let base = crate::platform::config_base().ok_or_else(|| io::Error::other("No configuration directory"))?;
     Ok(base.join("audrune/library-paths"))
 }
 
@@ -17,8 +13,8 @@ pub fn load() -> io::Result<Vec<PathBuf>> {
             .map(PathBuf::from)
             .collect()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            let home = env::var_os("HOME").ok_or_else(|| io::Error::other("HOME not set"))?;
-            Ok(vec![PathBuf::from(home).join("Music")])
+            let music = crate::platform::music_dir().ok_or_else(|| io::Error::other("No music directory"))?;
+            Ok(vec![music])
         }
         Err(e) => Err(e),
     }

@@ -1,21 +1,25 @@
 //! Desktop game subprocesses, private virtual display, and terminal input transport.
 use crate::freedoom::GameKind;
+#[cfg(unix)]
 #[path = "game_window.rs"]
 mod game_window;
 use crossterm::event::{
     KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
+#[cfg(unix)]
 use image::RgbImage;
 use ratatui::layout::Rect;
+use std::{io, path::PathBuf};
+#[cfg(unix)]
 use std::{
     ffi::{CString, c_char, c_void},
     fs,
-    io::{self, Read, Write},
+    io::{Read, Write},
     os::unix::{
         fs::{DirBuilderExt, OpenOptionsExt},
         process::CommandExt,
     },
-    path::{Path, PathBuf},
+    path::Path,
     process::{Child, Command, Stdio},
     sync::mpsc,
     thread,
@@ -27,12 +31,10 @@ pub const HEIGHT: u32 = 480;
 pub fn dimensions(kind: GameKind) -> (u32,u32) {
     match kind { GameKind::Civ => (1024,768), GameKind::Flare => (800,600), _ => (WIDTH,HEIGHT) }
 }
+#[cfg(unix)]
 pub fn paths(kind: GameKind) -> io::Result<(PathBuf, PathBuf)> {
     let slug = match kind { GameKind::Civ => "onemoreturn", GameKind::Flare => "lootgoblin", _ => "choochoo" };
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|v| PathBuf::from(v).join(".local/share")))
+    let base = crate::platform::data_base()
         .ok_or_else(|| io::Error::other("No data directory"))?;
     let state = base.join("audrune").join(slug);
     let exe = std::env::current_exe()?;
@@ -66,6 +68,7 @@ pub fn paths(kind: GameKind) -> io::Result<(PathBuf, PathBuf)> {
     fs::create_dir_all(&state)?;
     Ok((assets.canonicalize()?, state.canonicalize()?))
 }
+#[cfg(unix)]
 pub fn xvfb() -> io::Result<PathBuf> {
     if let Some(p) = std::env::var_os("AUDRUNE_CHOOCHOO_XVFB")
         .map(PathBuf::from)
@@ -190,7 +193,9 @@ fn key_packet(e: KeyEvent, op: u8) -> Option<[u8; 8]> {
     };
     Some(packet(op, 0, symbol as u16, (symbol >> 16) as u16, m))
 }
+#[cfg(unix)]
 struct Proc(Child);
+#[cfg(unix)]
 impl Drop for Proc {
     fn drop(&mut self) {
         // Terminate the entire private group, including any game server.
@@ -199,6 +204,7 @@ impl Drop for Proc {
         let _ = self.0.wait();
     }
 }
+#[cfg(unix)]
 fn spawn(c: &mut Command) -> io::Result<Proc> {
     // The worker owns both processes; a crash or forced exit terminates them.
     c.process_group(0);
@@ -220,12 +226,15 @@ fn spawn(c: &mut Command) -> io::Result<Proc> {
             .spawn()?,
     ))
 }
+#[cfg(unix)]
 struct PrivateDir(PathBuf);
+#[cfg(unix)]
 impl Drop for PrivateDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
+#[cfg(unix)]
 fn private_display() -> io::Result<(PrivateDir, PathBuf, String)> {
     let mut random = [0u8; 16];
     fs::File::open("/dev/urandom")?.read_exact(&mut random)?;
@@ -275,6 +284,7 @@ fn ini_option(text: &str, section: &str, key: &str, value: &str, replace: bool) 
     }
     lines.join("\n") + "\n"
 }
+#[cfg(unix)]
 fn prepare_train_profile(state: &Path) -> io::Result<()> {
     let private = state.join("private.cfg");
     let private_text = match fs::read_to_string(&private) {
@@ -301,6 +311,7 @@ fn prepare_train_profile(state: &Path) -> io::Result<()> {
     if updated != original || !config.exists() { fs::write(config, updated)?; }
     Ok(())
 }
+#[cfg(unix)]
 fn prepare_flare_profile(config: &Path) -> io::Result<()> {
     let original = match fs::read_to_string(config) {
         Ok(text) => text,
@@ -320,6 +331,7 @@ fn prepare_flare_profile(config: &Path) -> io::Result<()> {
     if updated != original || !config.exists() { fs::write(config, updated)?; }
     Ok(())
 }
+#[cfg(unix)]
 pub fn worker(kind: GameKind) -> io::Result<()> {
     let (assets, state) = paths(kind)?;
     let (width, height) = dimensions(kind);
@@ -582,4 +594,21 @@ mod tests {
         assert_eq!(v.coords(740, 600, true, true), Some((639, 479)));
         assert_eq!(v.coords(10, 5, false, false), Some((5, 10)));
     }
+}
+
+// Windows capture is a separate milestone: do not run the Linux X11 engine
+// or silently launch a game in an external window.
+#[cfg(windows)]
+pub fn xvfb() -> io::Result<PathBuf> {
+    Err(io::Error::other("This game's embedded Windows capture backend is not implemented in this development build."))
+}
+#[cfg(windows)]
+pub fn paths(_: GameKind) -> io::Result<(PathBuf, PathBuf)> {
+    xvfb()?;
+    unreachable!()
+}
+#[cfg(windows)]
+pub fn worker(_: GameKind) -> io::Result<()> {
+    xvfb()?;
+    unreachable!()
 }

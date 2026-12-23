@@ -1,3 +1,4 @@
+#[cfg(target_os = "linux")]
 use mpris_server::{Metadata, PlaybackStatus, Player, Time, TrackId};
 use std::sync::{Arc, Mutex, mpsc};
 #[derive(Clone, Default)]
@@ -27,6 +28,7 @@ pub fn track_id(path: &str) -> String {
             .collect::<String>()
     )
 }
+#[cfg(target_os = "linux")]
 pub fn start() -> (Arc<Mutex<State>>, mpsc::Receiver<Command>) {
     let state = Arc::new(Mutex::new(State::default()));
     let shared = state.clone();
@@ -114,4 +116,10 @@ pub fn start() -> (Arc<Mutex<State>>, mpsc::Receiver<Command>) {
         });
     });
     (state, rx)
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn start() -> (Arc<Mutex<State>>, mpsc::Receiver<Command>) {
+    let (_, rx) = mpsc::channel();
+    (Arc::new(Mutex::new(State::default())), rx)
 }

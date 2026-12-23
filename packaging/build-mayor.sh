@@ -15,7 +15,11 @@ git -C "$repo" checkout -q --detach FETCH_HEAD
 test "$(git -C "$repo" rev-parse HEAD)" = "$revision"
 p="$repo/MicropolisCore/src/MicropolisEngine/src"
 mkdir -p "$out"
-"${CXX:-g++}" -std=c++11 -O2 -fPIC -shared -I"$p" "$root/packaging/mayor-bridge.cpp" "$p"/*.cpp -o "$out/mayor_core.so"
+if [[ "${AUDRUNE_TARGET_OS:-linux}" == windows ]]; then
+    x86_64-w64-mingw32-g++ -std=c++11 -O2 -shared -static-libgcc -static-libstdc++ -Wl,--export-all-symbols -I"$p" "$root/packaging/mayor-bridge.cpp" "$p"/*.cpp -o "$out/mayor_core.dll"
+else
+    "${CXX:-g++}" -std=c++11 -O2 -fPIC -shared -I"$p" "$root/packaging/mayor-bridge.cpp" "$p"/*.cpp -o "$out/mayor_core.so"
+fi
 install -m644 "$repo/MicropolisCore/src/images/micropolisEngine/tiles.png" "$out/tiles.png"
 git -C "$repo" show HEAD:micropolis-activity/COPYING > "$out/COPYING.txt"
 install -m644 "$repo/MicropolisPublicNameLicense.md" "$out/MicropolisPublicNameLicense.md"

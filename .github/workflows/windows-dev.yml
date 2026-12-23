@@ -1,0 +1,45 @@
+name: Windows development
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/windows]
+permissions:
+  contents: read
+jobs:
+  native-player:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Rust native Windows build and tests
+        shell: pwsh
+        run: |
+          rustup default stable-x86_64-pc-windows-msvc
+          cargo test --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --release --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Resolve-Path target/x86_64-pc-windows-msvc/release/audrune.exe
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:XDG_CONFIG_HOME = Join-Path $env:RUNNER_TEMP "audrune-config"
+          $music = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP "Audrune Music")
+          & $exe --add-library $music.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $list = & $exe --list-libraries
+          if ($LASTEXITCODE -ne 0 -or -not ($list -match "Audrune Music")) { throw "Library configuration smoke failed" }
+          & $exe --remove-library $music.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((& $exe --list-libraries) -match "Audrune Music") { throw "Library directory removal failed" }
+      - name: Stage player-only development artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/audrune-preview/assets | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/audrune.exe dist/audrune-preview/
+          Copy-Item assets/demo dist/audrune-preview/assets/ -Recurse
+          Copy-Item LICENSE,README.md dist/audrune-preview/
+          "Development build: Windows compatibility work in progress. Not the full Audrune release." | Set-Content dist/audrune-preview/WINDOWS-PREVIEW.txt
+          Compress-Archive -Path dist/audrune-preview -DestinationPath dist/audrune-windows-dev.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: audrune-windows-dev
+          path: dist/audrune-windows-dev.zip
