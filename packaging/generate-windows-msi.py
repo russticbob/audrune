@@ -76,7 +76,6 @@ def generate(stage, version, output, icon):
     node(package, "Icon", Id="AudruneIcon", SourceFile=str(icon))
     node(package, "Property", Id="ARPPRODUCTICON", Value="AudruneIcon")
     node(package, "Property", Id="ARPURLINFOABOUT", Value="https://github.com/russticbob/audrune")
-    node(package, "Property", Id="ARPNOMODIFY", Value="1")
     node(package, "WixVariable", Id="WixUILicenseRtf", Value=str(license_rtf))
     ET.SubElement(package, f"{{{UI}}}WixUI", Id="WixUI_Minimal")
     local = node(package, "StandardDirectory", Id="LocalAppDataFolder")

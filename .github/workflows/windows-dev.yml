@@ -1,12 +1,23 @@
 name: Windows development
 on:
   workflow_dispatch:
+    inputs:
+      tested_run:
+        description: Optional previous Windows development run with passing native and game tests (installer-only rebuild)
+        required: false
+        type: string
   push:
     branches: [feature/windows]
+    paths-ignore:
+      - 'packaging/generate-windows-msi.py'
+      - 'packaging/test-windows-msi.ps1'
+      - 'packaging/audrune.ico'
 permissions:
   contents: read
+  actions: read
 jobs:
   native-player:
+    if: ${{ !inputs.tested_run }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -53,6 +64,7 @@ jobs:
           name: audrune-windows-dev
           path: dist/audrune-windows-dev.zip
   payload:
+    if: ${{ !inputs.tested_run }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -91,6 +103,7 @@ jobs:
           path: assets/${{ matrix.game }}
           if-no-files-found: error
   worker-tests:
+    if: ${{ !inputs.tested_run }}
     runs-on: windows-latest
     needs: [native-player, payload]
     strategy:
@@ -117,18 +130,42 @@ jobs:
     name: MSI installer (x86-64)
     runs-on: windows-latest
     needs: [native-player, payload, worker-tests]
+    if: ${{ !cancelled() && (inputs.tested_run != '' || (needs.native-player.result == 'success' && needs.payload.result == 'success' && needs.worker-tests.result == 'success')) }}
     env:
       DOTNET_ROLL_FORWARD: Major
     steps:
       - uses: actions/checkout@v6
+      - name: Verify reused artifacts belong to a tested source tree
+        if: inputs.tested_run != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_RUN: ${{ inputs.tested_run }}
+        run: |
+          if ($env:TESTED_RUN -notmatch '^\d+$') { throw 'Run ID must be numeric' }
+          $run = gh run view $env:TESTED_RUN --repo $env:GITHUB_REPOSITORY --json headBranch,headSha,jobs | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $run.headBranch -ne 'feature/windows') { throw 'Invalid tested Windows run' }
+          foreach ($name in @('native-player','payload (freedoom)','payload (mayor)','payload (goingup)','payload (choochoo)','worker-tests (freedoom)','worker-tests (mayor)','worker-tests (goingup)','worker-tests (choochoo)')) {
+            if (!($run.jobs | Where-Object { $_.name -eq $name -and $_.conclusion -eq 'success' })) { throw "Missing passing source job: $name" }
+          }
+          git fetch --depth=1 origin $run.headSha
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $allowed = @('.github/workflows/windows-dev.yml','packaging/generate-windows-msi.py','packaging/test-windows-msi.ps1','packaging/audrune.ico')
+          $changed = git diff --name-only $run.headSha HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($changed | Where-Object { $_ -notin $allowed }) { throw 'Source changed since the selected build; rebuild the player and payloads' }
       - uses: actions/download-artifact@v7
         with:
           name: audrune-windows-dev
           path: preview
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.tested_run || github.run_id }}
       - uses: actions/download-artifact@v7
         with:
           pattern: windows-payload-*
           path: payloads
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.tested_run || github.run_id }}
       - name: Assemble complete offline installation tree
         shell: pwsh
         run: |
