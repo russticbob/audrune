@@ -49,8 +49,11 @@ impl Default for KittyVideo {
     }
 }
 
+// Upload to the non-displayed image ID first. Reusing an on-screen image ID
+// deletes its placements, exposing the terminal background between frames.
 fn kitty_frame_packet(
     id: u32,
+    previous: Option<u32>,
     image: &RgbImage,
     area: ratatui::layout::Rect,
 ) -> io::Result<Vec<u8>> {
@@ -59,8 +62,7 @@ fn kitty_frame_packet(
     encoder.write_all(image.as_raw())?;
     let encoded = base64::engine::general_purpose::STANDARD.encode(encoder.finish()?);
     let mut packet = Vec::with_capacity(encoded.len() + 256);
-    // Save/restore the cursor so Ratatui's tracked cursor is unchanged.
-    write!(packet, "\x1b7\x1b[{};{}H", area.y + 1, area.x + 1)?;
+    // The old image remains visible while the new image is transferred.
     let chunks = encoded.as_bytes().chunks(4096);
     let total = chunks.len();
     for (index, chunk) in chunks.enumerate() {
@@ -68,11 +70,8 @@ fn kitty_frame_packet(
         if index == 0 {
             write!(
                 packet,
-                "\x1b_Ga=T,t=d,f=24,o=z,s={},v={},i={id},p=1,c={},r={},C=1,q=2,m={more};",
-                image.width(),
-                image.height(),
-                area.width,
-                area.height
+                "\x1b_Ga=t,t=d,f=24,o=z,s={},v={},i={id},q=2,m={more};",
+                image.width(), image.height(),
             )?;
         } else {
             write!(packet, "\x1b_Gm={more},q=2;")?;
@@ -80,7 +79,14 @@ fn kitty_frame_packet(
         packet.extend_from_slice(chunk);
         packet.extend_from_slice(b"\x1b\\");
     }
-    packet.extend_from_slice(b"\x1b8");
+    // Synchronized update covers only the fast placement swap, not the upload.
+    // Save/restore the cursor so Ratatui's tracked cursor is unchanged.
+    write!(packet, "\x1b[?2026h\x1b7\x1b[{};{}H", area.y + 1, area.x + 1)?;
+    write!(packet, "\x1b_Ga=p,i={id},p=1,c={},r={},C=1,q=2;\x1b\\", area.width, area.height)?;
+    if let Some(old) = previous {
+        write!(packet, "\x1b_Ga=d,d=I,i={old},q=2;\x1b\\")?;
+    }
+    packet.extend_from_slice(b"\x1b8\x1b[?2026l");
     Ok(packet)
 }
 
@@ -94,16 +100,16 @@ impl KittyVideo {
         if !new_frame && self.area == Some(area) {
             return Ok(());
         }
-        if self.area != Some(area) {
-            self.clear()?;
-            if std::env::var_os("AUDRUNE_GAME_DEBUG").is_some() {
-                eprintln!("[freedoom kitty video] placement={area:?}");
-            }
+        if self.area != Some(area) && std::env::var_os("AUDRUNE_GAME_DEBUG").is_some() {
+            ui_debug(format_args!("[game kitty video] placement={area:?}"));
         }
-        let packet = kitty_frame_packet(self.id, image, area)?;
+        let previous = self.area.map(|_| self.id);
+        let next = if previous.is_some() { self.id ^ 0x00800000 } else { self.id };
+        let packet = kitty_frame_packet(next, previous, image, area)?;
         let mut stdout = io::stdout().lock();
         stdout.write_all(&packet)?;
         stdout.flush()?;
+        self.id = next;
         self.area = Some(area);
         Ok(())
     }
@@ -243,7 +249,43 @@ fn button_for(key: KeyCode) -> Option<u8> {
     })
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GameKind { Doom, Mayor, Train, Civ, Tower, Flare }
+impl GameKind {
+    pub fn is_mouse(self) -> bool { matches!(self, Self::Train | Self::Civ | Self::Tower | Self::Flare) }
+    pub fn title(self) -> &'static str {
+        match self { Self::Doom => "Freedoom", Self::Mayor => "Mayor", Self::Train => "OpenTTD", Self::Civ => "Freeciv", Self::Tower => "Tower", Self::Flare => "Flare" }
+    }
+}
+// Repeated Tab events can cross the music/game input ownership boundary.
+ // A quiet interval makes autorepeat a single focus transition even on terminals
+ // that report repeats as ordinary presses instead of KeyEventKind::Repeat.
+#[derive(Default)]
+struct FocusGate(Option<Instant>);
+impl FocusGate {
+    fn accept(&mut self, now: Instant) -> bool {
+        let allowed = self.0.is_none_or(|last| now.saturating_duration_since(last) >= Duration::from_millis(350));
+        self.0 = Some(now);
+        allowed
+    }
+}
+pub(crate) fn ui_debug(message: std::fmt::Arguments<'_>) {
+    if std::env::var_os("AUDRUNE_GAME_DEBUG").is_none() { return; }
+    let base = std::env::var_os("XDG_STATE_HOME").filter(|v|!v.is_empty()).map(PathBuf::from)
+        .or_else(||std::env::var_os("HOME").map(|v|PathBuf::from(v).join(".local/state")));
+    if let Some(base)=base {
+        let dir=base.join("audrune");
+        if std::fs::create_dir_all(&dir).is_ok() {
+            if let Ok(mut file)=std::fs::OpenOptions::new().create(true).append(true).open(dir.join("game-ui.log")) {
+                let _=writeln!(file,"{message}");
+            }
+        }
+    }
+}
 pub struct Game {
+    focus_gate: Arc<Mutex<FocusGate>>,
+    kind: GameKind,
+    viewport: Arc<Mutex<Option<crate::choochoo::Viewport>>>,
     child: Child,
     input: Arc<Mutex<Option<ChildStdin>>>,
     latest: Arc<Mutex<Option<RgbImage>>>,
@@ -267,13 +309,20 @@ fn configure_worker_stdio(
 }
 
 impl Game {
-    pub fn start() -> io::Result<Self> {
-        let paths = game_paths()?;
+    pub fn start(kind: GameKind) -> io::Result<Self> {
+        let (state, flag) = match kind {
+            GameKind::Doom => (game_paths()?.state, "--freedoom-worker"),
+            GameKind::Mayor => (crate::mayor::paths()?.1, "--mayor-worker"),
+            GameKind::Train => { crate::choochoo::xvfb()?; (crate::choochoo::paths(kind)?.1, "--choochoo-worker") },
+            GameKind::Civ => { crate::choochoo::xvfb()?; (crate::choochoo::paths(kind)?.1, "--onemoreturn-worker") },
+            GameKind::Tower => (crate::goingup::paths()?.1, "--goingup-worker"),
+            GameKind::Flare => { crate::choochoo::xvfb()?; (crate::choochoo::paths(kind)?.1, "--lootgoblin-worker") },
+        };
         let mut command = Command::new(std::env::current_exe()?);
-        command.arg("--freedoom-worker").current_dir(&paths.state);
+        command.arg(flag).current_dir(&state);
         configure_worker_stdio(
             &mut command,
-            &paths.state,
+            &state,
             std::env::var_os("AUDRUNE_GAME_DEBUG").is_some(),
         )?;
         let mut child = command.spawn()?;
@@ -293,6 +342,9 @@ impl Game {
             end.store(true, Ordering::Release);
         });
         Ok(Self {
+            focus_gate: Arc::new(Mutex::new(FocusGate::default())),
+            kind,
+            viewport: Arc::new(Mutex::new(None)),
             child,
             input,
             latest,
@@ -306,16 +358,22 @@ impl Game {
         self.ended.load(Ordering::Acquire)
     }
     pub fn clear_keys(&self) {
-        send_button(&self.input, 0xff);
+        reset_input(&self.input, self.kind);
     }
-    pub fn start_input(&self, enhanced: bool) -> GameInput {
-        GameInput::start(self.input.clone(), enhanced)
+    pub fn set_viewport(&self, viewport: Option<crate::choochoo::Viewport>) {
+        *self.viewport.lock().unwrap_or_else(|e|e.into_inner())=viewport;
+    }
+    pub fn request_focus_toggle(&self) -> bool {
+        self.focus_gate.lock().unwrap_or_else(|e|e.into_inner()).accept(Instant::now())
+    }
+    pub fn start_input(&self, enhanced: bool, pixel_mouse: bool) -> GameInput {
+        GameInput::start(self.input.clone(), enhanced, self.kind, self.viewport.clone(), pixel_mouse, self.focus_gate.clone())
     }
 }
 impl Drop for Game {
     fn drop(&mut self) {
         self.input.lock().unwrap_or_else(|e| e.into_inner()).take();
-        let deadline = Instant::now() + Duration::from_millis(300);
+        let deadline = Instant::now() + Duration::from_millis(if self.kind == GameKind::Tower { 1200 } else { 300 });
         while Instant::now() < deadline {
             if self.child.try_wait().ok().flatten().is_some() {
                 return;
@@ -327,10 +385,15 @@ impl Drop for Game {
     }
 }
 
-fn send_button(input: &Mutex<Option<ChildStdin>>, byte: u8) {
+fn send_packet(input: &Mutex<Option<ChildStdin>>, bytes: &[u8]) {
     if let Some(input) = &mut *input.lock().unwrap_or_else(|e| e.into_inner()) {
-        let _ = input.write_all(&[byte]);
+        let _ = input.write_all(bytes);
     }
+}
+fn send_button(input: &Mutex<Option<ChildStdin>>, byte: u8) { send_packet(input, &[byte]); }
+fn reset_input(input: &Mutex<Option<ChildStdin>>, kind: GameKind) {
+    if kind.is_mouse() { send_packet(input,&crate::choochoo::RESET); }
+    else { send_button(input,0xff); }
 }
 pub enum GameAction {
     Music,
@@ -344,23 +407,25 @@ pub struct GameInput {
     stop: Arc<AtomicBool>,
     thread: Option<thread::JoinHandle<()>>,
     actions: mpsc::Receiver<GameAction>,
+    mouse: bool,
+    pixel_mouse: bool,
 }
 impl GameInput {
-    fn start(input: Arc<Mutex<Option<ChildStdin>>>, enhanced: bool) -> Self {
+    fn start(input: Arc<Mutex<Option<ChildStdin>>>, enhanced: bool, kind: GameKind, viewport: Arc<Mutex<Option<crate::choochoo::Viewport>>>, pixel_mouse: bool, focus_gate: Arc<Mutex<FocusGate>>) -> Self {
+        let mouse = kind.is_mouse();
+        let pixel_mouse = mouse && pixel_mouse;
+        if mouse {
+            let mut stdout=io::stdout();
+            let _=execute!(stdout,event::EnableMouseCapture);
+            if pixel_mouse { let _=write!(stdout,"\x1b[?1016h"); let _=stdout.flush(); }
+        }
         let stop = Arc::new(AtomicBool::new(false));
         let should_stop = stop.clone();
         let (tx, actions) = mpsc::channel();
         let handle = thread::spawn(move || {
             let debug = std::env::var_os("AUDRUNE_GAME_DEBUG").is_some();
             if debug {
-                eprintln!(
-                    "[freedoom input] keyboard mode: {}",
-                    if enhanced {
-                        "held/released"
-                    } else {
-                        "pulse fallback"
-                    }
-                );
+                ui_debug(format_args!("[game input] keyboard mode: {}", if enhanced { "held/released" } else { "pulse fallback" }));
             }
             let mut pressed = HashSet::<KeyCode>::new();
             while !should_stop.load(Ordering::Acquire) {
@@ -378,23 +443,53 @@ impl GameInput {
                 match event::read() {
                     Ok(Event::FocusLost) => {
                         pressed.clear();
-                        send_button(&input, 0xff);
+                        reset_input(&input, kind);
+                    }
+                    Ok(Event::Mouse(mouse)) if kind.is_mouse() => {
+                        let area=*viewport.lock().unwrap_or_else(|e|e.into_inner());
+                        if let Some(packet)=crate::choochoo::mouse(mouse,area,pixel_mouse) { send_packet(&input,&packet); }
                     }
                     Ok(Event::Key(key)) => {
+                        if kind == GameKind::Tower && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+                            && (key.code == KeyCode::BackTab || (key.code == KeyCode::Tab && key.modifiers.contains(crossterm::event::KeyModifiers::SHIFT))) {
+                            send_packet(&input, &[5,0,9,255,0,0,0,0]);
+                            continue;
+                        }
                         match (key.code, key.kind) {
-                            (KeyCode::Tab, KeyEventKind::Press) => {
-                                let _ = tx.send(GameAction::Music);
-                                break;
+                            (KeyCode::Tab, KeyEventKind::Press | KeyEventKind::Repeat) => {
+                                let allowed=focus_gate.lock().unwrap_or_else(|e|e.into_inner()).accept(Instant::now());
+                                if key.kind == KeyEventKind::Press && allowed {
+                                    let _ = tx.send(GameAction::Music);
+                                    break;
+                                }
+                                continue;
                             }
                             (KeyCode::F(12), KeyEventKind::Press) => {
                                 let _ = tx.send(GameAction::Close);
                                 break;
                             }
-                            (KeyCode::F(11) | KeyCode::Char('+'), KeyEventKind::Press) => {
+                            (KeyCode::F(11), KeyEventKind::Press) => {
                                 let _ = tx.send(GameAction::ToggleSize);
                                 continue;
                             }
                             _ => {}
+                        }
+                        if key.code == KeyCode::Char('+') && !kind.is_mouse() && key.kind == KeyEventKind::Press {
+                            let _ = tx.send(GameAction::ToggleSize); continue;
+                        }
+                        if kind == GameKind::Flare {
+                            if let Some(packet)=crate::choochoo::flare_key(key,enhanced) { send_packet(&input,&packet); }
+                            continue;
+                        }
+                        if kind.is_mouse() {
+                            if let Some(packet)=crate::choochoo::key(key) { send_packet(&input,&packet); }
+                            continue;
+                        }
+                        if kind == GameKind::Mayor {
+                            if matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) {
+                                if let Some(byte) = crate::mayor::command(key.code) { send_button(&input, byte); }
+                            }
+                            continue;
                         }
                         let code = normalized_key(key.code);
                         let Some(button) = button_for(code) else {
@@ -418,10 +513,7 @@ impl GameInput {
                         if let Some(byte) = message {
                             send_button(&input, byte);
                             if debug {
-                                eprintln!(
-                                    "[freedoom input] button {button} {:?} code={byte:02x}",
-                                    key.kind
-                                );
+                                ui_debug(format_args!("[game input] button {button} {:?} code={byte:02x}", key.kind));
                             }
                         }
                     }
@@ -432,12 +524,14 @@ impl GameInput {
                     }
                 }
             }
-            send_button(&input, 0xff);
+            reset_input(&input, kind);
         });
         Self {
             stop,
             thread: Some(handle),
             actions,
+            mouse,
+            pixel_mouse,
         }
     }
     pub fn action(&self) -> Option<GameAction> {
@@ -453,6 +547,11 @@ impl Drop for GameInput {
         self.stop.store(true, Ordering::Release);
         if let Some(handle) = self.thread.take() {
             let _ = handle.join();
+        }
+        if self.mouse {
+            let mut stdout=io::stdout();
+            if self.pixel_mouse { let _=write!(stdout,"\x1b[?1016l"); }
+            let _=execute!(stdout,event::DisableMouseCapture);
         }
     }
 }
@@ -510,7 +609,7 @@ fn read_frame(mut reader: impl Read) -> io::Result<RgbImage> {
     RgbImage::from_raw(w, h, bytes).ok_or_else(|| io::Error::other("Invalid game frame"))
 }
 
-fn write_frame(mut out: impl Write, frame: &RgbImage) -> io::Result<()> {
+pub(crate) fn write_frame(mut out: impl Write, frame: &RgbImage) -> io::Result<()> {
     out.write_all(&frame.width().to_le_bytes())?;
     out.write_all(&frame.height().to_le_bytes())?;
     out.write_all(frame.as_raw())?;
@@ -962,12 +1061,18 @@ mod tests {
     fn kitty_video_packet_places_full_rectangle_and_restores_cursor() {
         let image = RgbImage::from_pixel(320, 240, image::Rgb([42, 33, 77]));
         let area = ratatui::layout::Rect::new(28, 11, 61, 21);
-        let packet = kitty_frame_packet(1234, &image, area).unwrap();
+        let packet = kitty_frame_packet(1234, Some(1235), &image, area).unwrap();
         let packet = String::from_utf8(packet).unwrap();
-        assert!(packet.starts_with("\x1b7\x1b[12;29H"));
-        assert!(packet.contains("s=320,v=240,i=1234,p=1,c=61,r=21,C=1"));
-        assert!(packet.ends_with("\x1b\\\x1b8"));
-        assert!(packet.contains("m=0;"));
+        assert!(packet.starts_with("\x1b_Ga=t,t=d,f=24,o=z,s=320,v=240,i=1234,"));
+        let swap = packet.find("\x1b[?2026h\x1b7\x1b[12;29H").unwrap();
+        let placed = packet.find("a=p,i=1234,p=1,c=61,r=21,C=1").unwrap();
+        let deleted = packet.find("a=d,d=I,i=1235").unwrap();
+        assert!(swap < placed && placed < deleted);
+        assert!(packet.ends_with("\x1b\\\x1b8\x1b[?2026l"));
+        assert!(packet[..swap].contains("m=0;"));
+        assert!(!packet[..swap].contains("a=d"));
+        let first = String::from_utf8(kitty_frame_packet(1234, None, &image, area).unwrap()).unwrap();
+        assert!(!first.contains("a=d"));
     }
 
     #[test]
@@ -1066,5 +1171,20 @@ mod tests {
         write_frame(&mut bytes, &frame).unwrap();
         assert_eq!(read_frame(bytes.as_slice()).unwrap(), frame);
         assert!(read_frame(&[255; 8][..]).is_err());
+    }
+}
+
+#[cfg(test)]
+mod focus_tests {
+    use super::*;
+    #[test]
+    fn focus_gate_requires_quiet_interval_across_input_owners() {
+        let now=Instant::now();
+        let mut gate=FocusGate::default();
+        assert!(gate.accept(now));
+        for ms in [50,100,200,300,400,500,600] {
+            assert!(!gate.accept(now+Duration::from_millis(ms)));
+        }
+        assert!(gate.accept(now+Duration::from_millis(1000)));
     }
 }

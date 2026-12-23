@@ -3,12 +3,14 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/smooth-spectrum, feature/rc2-reliability, feature/rc3]
-    tags: ["v*-rc*"]
+    tags: ["v*"]
 permissions:
   contents: read
 jobs:
   package:
     runs-on: ubuntu-latest
+    env:
+      AUDRUNE_BUILD_JOBS: "4"
     strategy:
       fail-fast: false
       matrix:
@@ -25,11 +27,15 @@ jobs:
         shell: bash
         run: |
           case '${{ matrix.format }}' in
-            deb) apt-get update && apt-get install -y build-essential git curl ca-certificates pkg-config libasound2-dev cmake clang dpkg-dev python3 unzip ;;
-            rpm) dnf install -y gcc gcc-c++ git curl ca-certificates pkgconf-pkg-config alsa-lib-devel cmake clang rpm-build python3 unzip ;;
-            arch) pacman -Syu --noconfirm --needed base-devel git curl alsa-lib cmake clang python unzip ;;
+            deb) apt-get update && apt-get install -y build-essential git curl ca-certificates pkg-config libasound2-dev cmake clang dpkg-dev python3 unzip libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libx11-dev libxtst-dev xvfb zlib1g-dev liblzma-dev liblzo2-dev libpng-dev meson ninja-build libgtk-3-dev libcurl4-openssl-dev libsqlite3-dev libicu-dev libbz2-dev libzstd-dev fonts-dejavu-core python3-pil fontconfig ;;
+            rpm) dnf install -y gcc gcc-c++ git curl ca-certificates pkgconf-pkg-config alsa-lib-devel cmake clang rpm-build python3 unzip sdl2-compat-devel SDL2_image-devel SDL2_mixer-devel SDL2_ttf-devel libX11-devel libXtst-devel xorg-x11-server-Xvfb zlib-devel xz-devel lzo-devel libpng-devel meson ninja-build gtk3-devel libcurl-devel sqlite-devel libicu-devel bzip2-devel libzstd-devel dejavu-sans-fonts dejavu-sans-mono-fonts python3-pillow fontconfig ;;
+            arch) pacman -Syu --noconfirm --needed base-devel git curl alsa-lib cmake clang python unzip sdl2-compat sdl2_image sdl2_mixer sdl2_ttf libx11 libxtst xorg-server-xvfb zlib xz lzo libpng meson ninja gtk3 sqlite icu bzip2 zstd ttf-dejavu python-pillow fontconfig ;;
           esac
       - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.25.x"
+          cache: false
       - name: Build and test
         shell: bash
         run: |
@@ -40,6 +46,16 @@ jobs:
           target/release/audrune --version
           bash packaging/build-freedoom.sh assets/freedoom
           python3 packaging/test-freedoom.py target/release/audrune
+          bash packaging/build-mayor.sh assets/mayor
+          python3 packaging/test-mayor.py target/release/audrune
+          bash packaging/build-choochoo.sh assets/choochoo
+          python3 packaging/test-choochoo.py target/release/audrune
+          bash packaging/build-onemoreturn.sh assets/onemoreturn
+          python3 packaging/test-onemoreturn.py target/release/audrune
+          bash packaging/build-goingup.sh assets/goingup
+          python3 packaging/test-goingup.py target/release/audrune
+          bash packaging/build-lootgoblin.sh assets/lootgoblin
+          python3 packaging/test-lootgoblin.py target/release/audrune
       - name: Package
         shell: bash
         run: |
@@ -50,7 +66,7 @@ jobs:
           path: dist-ci/*
           if-no-files-found: error
 
-  publish-prerelease:
+  publish-release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: package
     runs-on: ubuntu-latest
@@ -68,11 +84,23 @@ jobs:
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir "$artifacts"
           version="${GITHUB_REF_NAME#v}"
           base="${version%%-*}"
-          pre="${version#*-}"
+          arch_version="$base"
+          deb_file_version="$base"
+          rpm_release=1
+          release_flags=(--latest)
+          release_notes="Stable release for Linux x86-64. See CHANGELOG.md for details. Packages and SHA-256 checksums are attached."
+          if [[ "$version" == *-* ]]; then
+            pre="${version#*-}"
+            arch_version="$base$pre"
+            deb_file_version="$base.$pre"
+            rpm_release="0.1.$pre"
+            release_flags=(--prerelease)
+            release_notes="Prerelease for Linux x86-64. See CHANGELOG.md for details. Packages and SHA-256 checksums are attached."
+          fi
           files=(
-            "$artifacts/audrune-arch/audrune-${base}${pre}-1-x86_64.pkg.tar.zst"
-            "$artifacts/audrune-deb/audrune_${base}.${pre}_amd64.deb"
-            "$artifacts/audrune-rpm/audrune-${base}-0.1.${pre}.x86_64.rpm"
+            "$artifacts/audrune-arch/audrune-${arch_version}-1-x86_64.pkg.tar.zst"
+            "$artifacts/audrune-deb/audrune_${deb_file_version}_amd64.deb"
+            "$artifacts/audrune-rpm/audrune-${base}-${rpm_release}.x86_64.rpm"
             "$artifacts/audrune-deb/audrune-v${version}-linux-x86_64.tar.gz"
           )
           assets=()
@@ -81,6 +109,6 @@ jobs:
             assets+=("$file" "$file.sha256")
           done
           gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --repo "$GITHUB_REPOSITORY" --verify-tag "${release_flags[@]}" \
             --title "Audrune $GITHUB_REF_NAME" \
-            --notes "Release candidate for Linux x86-64. See CHANGELOG.md for details. Packages and SHA-256 checksums are attached."
+            --notes "$release_notes"

@@ -1,13 +1,13 @@
 pkgname=audrune
-pkgver=0.8.3rc3.2
-_pkgver=0.8.3-rc3.2
+pkgver=1.0.0
+_pkgver=1.0.0
 pkgrel=1
 pkgdesc="A terminal music player written in Rust"
 arch=('x86_64')
 url="https://github.com/russticbob/audrune"
-license=('GPL-3.0-only' 'GPL-2.0-or-later' 'BSD-3-Clause')
-depends=('alsa-lib' 'glibc' 'gcc-libs')
-makedepends=('cargo' 'git' 'curl' 'unzip')
+license=('GPL-3.0-only' 'GPL-3.0-or-later' 'GPL-2.0-only' 'GPL-2.0-or-later' 'BSD-3-Clause' 'MIT' 'CC-BY-SA-3.0')
+depends=('alsa-lib' 'glibc' 'gcc-libs' 'xorg-server-xvfb' 'libx11' 'libxtst' 'sdl2-compat' 'sdl2_image' 'sdl2_mixer' 'sdl2_ttf' 'zlib' 'xz' 'lzo' 'libpng' 'gtk3' 'curl' 'sqlite' 'icu' 'bzip2' 'zstd' 'ttf-dejavu')
+makedepends=('cargo' 'git' 'curl' 'unzip' 'cmake' 'python' 'pkgconf' 'meson' 'ninja' 'go' 'python-pillow' 'fontconfig')
 options=('!lto')
 source=("audrune::git+${url}.git#tag=v${_pkgver}")
 sha256sums=('SKIP')
@@ -17,19 +17,34 @@ prepare() {
     export CARGO_HOME="$srcdir/cargo-home"
     cargo fetch --locked
     bash packaging/build-freedoom.sh assets/freedoom
+    bash packaging/build-mayor.sh assets/mayor
+    bash packaging/build-choochoo.sh assets/choochoo
+    bash packaging/build-onemoreturn.sh assets/onemoreturn
+    bash packaging/build-goingup.sh assets/goingup
+    bash packaging/build-lootgoblin.sh assets/lootgoblin
 }
 
 build() {
     cd "$srcdir/audrune"
     export CARGO_HOME="$srcdir/cargo-home"
-    export CARGO_TARGET_DIR="$srcdir/cargo-target"
+    export CARGO_TARGET_DIR="$srcdir/audrune/target"
     cargo build --release --locked --offline
+}
+
+check() {
+    cd "$srcdir/audrune"
+    export CARGO_HOME="$srcdir/cargo-home"
+    export CARGO_TARGET_DIR="$srcdir/audrune/target"
+    cargo test --locked --offline
+    for game in freedoom mayor choochoo onemoreturn goingup lootgoblin; do
+        python3 "packaging/test-$game.py" "$CARGO_TARGET_DIR/release/audrune"
+    done
 }
 
 package() {
     cd "$srcdir/audrune"
 
-    install -Dm755 "$srcdir/cargo-target/release/audrune" \
+    install -Dm755 "$srcdir/audrune/target/release/audrune" \
         "$pkgdir/usr/bin/audrune"
 
     install -Dm644 assets/demo/audrune-demo.flac \
@@ -37,14 +52,18 @@ package() {
 
     install -Dm644 assets/demo/README.md \
         "$pkgdir/usr/share/audrune/demo/README.md"
+    install -Dm644 assets/demo/cover.png "$pkgdir/usr/share/audrune/demo/cover.png"
 
     install -Dm644 README.md \
         "$pkgdir/usr/share/doc/audrune/README.md"
 
     install -Dm644 CHANGELOG.md "$pkgdir/usr/share/doc/audrune/CHANGELOG.md"
+    install -Dm644 docs/audrune.1 "$pkgdir/usr/share/man/man1/audrune.1"
 
     mkdir -p "$pkgdir/usr/share/audrune"
-    cp -a assets/freedoom "$pkgdir/usr/share/audrune/"
+    cp -a assets/freedoom assets/mayor assets/choochoo assets/onemoreturn assets/goingup assets/lootgoblin "$pkgdir/usr/share/audrune/"
+    bash packaging/check-payload.sh create assets "$pkgdir/usr/share/audrune"
+    bash packaging/check-payload.sh verify "$pkgdir/usr/share/audrune"
 
     install -Dm644 LICENSE \
         "$pkgdir/usr/share/licenses/audrune/LICENSE"

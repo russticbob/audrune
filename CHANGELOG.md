@@ -4,6 +4,15 @@ All notable changes to AUDRUNE will be documented in this file.
 
 AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta or release candidates.
 
+## [1.0.0] - 2026-12-23
+
+### Stable release
+- First stable release of the Linux local music player: playback, library management, playlists, queue, themes, album artwork, spectrum and equalizer.
+- Added a Unix manual page, including an abbreviated keyboard guide and configuration documentation.
+- Improved native terminal rendering and input responsiveness.
+- Package complete runtime resources and accompanying licenses in all four distribution formats; verify every bundled runtime file and exercise clean-profile startup during CI.
+- Stable release versioning, artifact names, SHA-256 checksums and automatic release publication.
+
 ## [0.8.3-rc3.2] - 2026-12-22
 
 ### Fixed

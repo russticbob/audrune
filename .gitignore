@@ -36,3 +36,13 @@
 # Generated optional game payload (built from pinned upstream sources)
 /assets/freedoom/
 /dist-ci/
+
+/assets/mayor/
+
+/assets/choochoo/
+
+/assets/onemoreturn/
+
+/assets/goingup/
+
+/assets/lootgoblin/

@@ -1,0 +1,117 @@
+.TH AUDRUNE 1 "December 2026" "Audrune" "User Commands"
+.SH NAME
+audrune \- terminal music player
+.SH SYNOPSIS
+.B audrune
+.RI [ options ]
+.SH DESCRIPTION
+.B audrune
+is a keyboard-driven, local-first music player for Linux.
+Browse artists, albums and tracks, create playlists, queue music,
+adjust the ten-band equalizer and watch the live spectrum.
+Album artwork is displayed using the terminal's supported graphics protocol.
+A session D-Bus connection enables MPRIS desktop media controls.
+.SH OPTIONS
+.TP
+.BR \-i ", " \-\-import " " \fIFILE\fR
+Import a local M3U or M3U8 playlist and exit.
+.TP
+.B \-\-add\-library \fIDIRECTORY\fR
+Add a music library directory.
+.TP
+.B \-\-remove\-library \fIDIRECTORY\fR
+Remove a library location without deleting music.
+.TP
+.B \-\-list\-libraries
+List configured music library directories.
+.TP
+.BR \-h ", " \-\-help
+Print command-line help.
+.TP
+.BR \-V ", " \-\-version
+Print the version.
+.SH KEYBOARD CONTROLS
+.TP
+.B "Arrow keys, Enter, Backspace"
+Browse the library, select or play, and return to the previous view.
+.TP
+.B "Space, n, s"
+Pause or resume, skip to the next track, or stop.
+.TP
+.B "a, c"
+Queue the highlighted track or clear the queue.
+.TP
+.B "u, t, x"
+Cycle shuffle, cycle repeat, or play a random song.
+.TP
+.B "p"
+Toggle the playlist browser.
+.TP
+.B "b"
+Browse themes.
+.TP
+.B "Shift+E"
+Open the equalizer.
+.TP
+.B "Shift+L"
+Manage music library locations and the import destination.
+.TP
+.B "Shift+O"
+Toggle online artwork discovery.
+.TP
+.B "?"
+Show the full keyboard legend.
+.TP
+.B "q, Esc"
+Quit, or dismiss the current dialog with Esc.
+.SH ARTWORK AND IMPORTING
+Audrune first checks embedded artwork, nearby files and its local cache.
+Online discovery is disabled by default and can be enabled with Shift+O.
+When enabled, artist and album names are sent to MusicBrainz;
+matching artwork is retrieved from Cover Art Archive.
+Disable discovery and press Shift+K to clear downloaded covers.
+.PP
+New audio files and music ZIP archives in the Downloads directory may
+prompt for import. Deleting the original download is a separate,
+optional confirmation; existing music is not deleted by removing a
+library or playlist.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/audrune/
+User configuration (normally ~/.config/audrune/).
+.TP
+.I $XDG_CACHE_HOME/audrune/artwork/
+Downloaded cover cache (normally ~/.cache/audrune/artwork/).
+.SH STRANGE FREQUENCIES
+Not every track on this record is listed on the sleeve.
+Seven whispered clues have been left for the curious.
+Think in command-line switches: two dashes, lowercase, words joined
+together. One confession needs a separate word.
+.PP
+A lone marine picks a difficulty somewhere between a scratch and an
+absolute world of hurt. How much pain can you handle?
+.PP
+The people of a tiny city are electing their next leader.
+The office at city hall is vacant.
+.PP
+A steam locomotive has a two-note vocabulary. The same noise, twice.
+.PP
+An emperor insists that bedtime can wait for one additional turn.
+.PP
+The elevator doors open. The attendant asks whether you're headed
+toward the upper floors.
+.PP
+A little green creature sees a treasure chest and absolutely cannot
+resist. Again.
+.PP
+Your music collection is on trial. Ask the player to lovingly insult
+the person responsible for it.
+.PP
+A terminal with native Kitty or Sixel graphics may reveal more than
+one without them. Follow the clues at your own risk of lost sleep.
+.SH BUGS
+Report issues at:
+.UR https://github.com/russticbob/audrune/issues
+.UE
+.SH SEE ALSO
+.BR man (1)

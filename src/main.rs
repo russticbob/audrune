@@ -1,10 +1,13 @@
 mod artwork;
+mod choochoo;
 mod equalizer;
 mod freedoom;
+mod goingup;
 mod importer;
 mod library;
 mod locations;
 mod manager;
+mod mayor;
 mod mpris;
 mod player;
 mod roast;
@@ -27,12 +30,32 @@ struct Cli {
     /// List configured music library directories
     #[arg(long)]
     list_libraries: bool,
-    #[arg(long, hide = true, value_parser = ["me"], conflicts_with_all = ["import", "add_library", "remove_library", "list_libraries", "hurtmeplenty", "freedoom_worker"])]
+    #[arg(long, hide = true, value_parser = ["me"], conflicts_with_all = ["import", "add_library", "remove_library", "list_libraries", "hurtmeplenty", "freedoom_worker", "mayor", "mayor_worker", "choochoo", "choochoo_worker", "onemoreturn", "onemoreturn_worker", "goingup", "goingup_worker", "lootgoblin", "lootgoblin_worker"])]
     roast: Option<String>,
     #[arg(long, hide = true)]
     hurtmeplenty: bool,
     #[arg(long, hide = true)]
     freedoom_worker: bool,
+    #[arg(long, hide = true, conflicts_with_all = ["hurtmeplenty", "freedoom_worker", "mayor_worker", "import", "add_library", "remove_library", "list_libraries"])]
+    mayor: bool,
+    #[arg(long, hide = true)]
+    mayor_worker: bool,
+    #[arg(long, hide = true, conflicts_with_all = ["hurtmeplenty", "freedoom_worker", "mayor", "mayor_worker", "choochoo_worker", "import", "add_library", "remove_library", "list_libraries"])]
+    choochoo: bool,
+    #[arg(long, hide = true)]
+    choochoo_worker: bool,
+    #[arg(long, hide = true, conflicts_with_all = ["hurtmeplenty", "freedoom_worker", "mayor", "mayor_worker", "choochoo", "choochoo_worker", "onemoreturn_worker", "import", "add_library", "remove_library", "list_libraries"])]
+    onemoreturn: bool,
+    #[arg(long, hide = true)]
+    onemoreturn_worker: bool,
+    #[arg(long, hide = true, conflicts_with_all = ["hurtmeplenty", "freedoom_worker", "mayor", "mayor_worker", "choochoo", "choochoo_worker", "onemoreturn", "onemoreturn_worker", "goingup_worker", "import", "add_library", "remove_library", "list_libraries"])]
+    goingup: bool,
+    #[arg(long, hide = true)]
+    goingup_worker: bool,
+    #[arg(long, hide = true, conflicts_with_all = ["hurtmeplenty", "freedoom_worker", "mayor", "mayor_worker", "choochoo", "choochoo_worker", "onemoreturn", "onemoreturn_worker", "goingup", "goingup_worker", "lootgoblin_worker", "import", "add_library", "remove_library", "list_libraries"])]
+    lootgoblin: bool,
+    #[arg(long, hide = true)]
+    lootgoblin_worker: bool,
 }
 
 use std::{
@@ -349,6 +372,11 @@ fn format_time(duration: Duration) -> String {
 
 fn main() -> io::Result<()> {
     let cli = Cli::parse();
+    if cli.choochoo_worker { return choochoo::worker(freedoom::GameKind::Train); }
+    if cli.onemoreturn_worker { return choochoo::worker(freedoom::GameKind::Civ); }
+    if cli.goingup_worker { return goingup::worker(); }
+    if cli.lootgoblin_worker { return choochoo::worker(freedoom::GameKind::Flare); }
+    if cli.mayor_worker { return mayor::worker(); }
     if cli.freedoom_worker {
         return freedoom::worker();
     }
@@ -420,7 +448,7 @@ fn main() -> io::Result<()> {
             roast::show(&mut terminal, &songs[..user_count])?;
             terminal.clear()?;
         }
-        run(&mut terminal, &songs, picker, cli.hurtmeplenty)
+        run(&mut terminal, &songs, picker, if cli.lootgoblin { Some(freedoom::GameKind::Flare) } else if cli.goingup { Some(freedoom::GameKind::Tower) } else if cli.onemoreturn { Some(freedoom::GameKind::Civ) } else if cli.choochoo { Some(freedoom::GameKind::Train) } else if cli.mayor { Some(freedoom::GameKind::Mayor) } else if cli.hurtmeplenty { Some(freedoom::GameKind::Doom) } else { None })
     })();
 
     let _ = disable_raw_mode();
@@ -863,15 +891,17 @@ fn run(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     songs: &[library::Song],
     picker: ratatui_image::picker::Picker,
-    freedoom_enabled: bool,
+    game_kind: Option<freedoom::GameKind>,
 ) -> io::Result<()> {
+    let game_name = game_kind.map_or("Game", |kind| kind.title());
     let game_graphics_supported = freedoom::supports_graphics(picker.protocol_type());
     let native_kitty_video = matches!(picker.protocol_type(), ratatui_image::picker::ProtocolType::Kitty)
         && !picker.tmux_detected();
+    let pixel_mouse = !picker.tmux_detected() && (native_kitty_video || std::env::var("TERM").is_ok_and(|term|term.starts_with("foot")));
     let mut kitty_video = freedoom::KittyVideo::default();
     let mut game = None;
     let mut game_focused = false;
-    let mut game_expanded = false;
+    let mut game_expanded = game_kind.is_some_and(freedoom::GameKind::is_mouse);
     let mut game_warning = false;
     let mut game_keyboard = freedoom::GameKeyboard::default();
     let mut game_input: Option<freedoom::GameInput> = None;
@@ -880,12 +910,12 @@ fn run(
     let mut game_frame: Option<image::DynamicImage> = None;
     let mut game_frame_dirty = false;
     let mut game_image_area: Option<(Rect, bool)> = None;
-    if freedoom_enabled {
+    if let Some(kind) = game_kind {
         if !game_graphics_supported {
             game_error = Some("This terminal does not report Kitty or Sixel graphics support. Try Kitty or foot with graphics enabled. Music playback remains available.".into());
             game_warning = true;
         } else {
-            match freedoom::Game::start() {
+            match freedoom::Game::start(kind) {
                 Ok(started) => { game = Some(started); game_focused = true; }
                 Err(error) => { game_error = Some(error.to_string()); game_warning = true; }
             }
@@ -1307,11 +1337,11 @@ fn run(
             game_image_area = None;
             game_focused = false;
             game_expanded = false;
-            game_error = Some("Freedoom stopped (engine exited)".to_string());
+            game_error = Some(format!("{game_name} stopped (engine exited)"));
         }
         if let Some(img) = game.as_ref().and_then(|g| g.frame()) {
             // Correct the original 320x200 pixel aspect ratio to 4:3.
-            let img = if img.width() * 5 == img.height() * 8 {
+            let img = if game_kind == Some(freedoom::GameKind::Doom) && img.width() * 5 == img.height() * 8 {
                 image::imageops::resize(&img, img.width(), img.height() * 6 / 5, image::imageops::FilterType::Nearest)
             } else { img };
             game_frame = Some(image::DynamicImage::ImageRgb8(img));
@@ -1324,16 +1354,20 @@ fn run(
         if !game_controls {
             game_input = None;
         }
-        if game_keyboard.set_active(game_controls) {
+        // Do not pop/push the terminal keyboard protocol when Tab switches
+        // focus. Held Tab then keeps its repeat/release semantics on Kitty.
+        let game_keyboard_active = game_controls || (game.is_some() && game_kind.is_some_and(freedoom::GameKind::is_mouse));
+        if game_keyboard.set_active(game_keyboard_active) {
             if let Some(game) = game.as_ref() { game.clear_keys(); }
         }
         if game_controls && game_input.is_none() {
             if let Some(game) = game.as_ref() {
-                game_input = Some(game.start_input(game_keyboard.enhanced()));
+                game_input = Some(game.start_input(game_keyboard.enhanced(),pixel_mouse));
             }
         }
         let theme = themes::THEMES[theme_index];
         let mut kitty_video_area = None;
+        let mut game_mouse_area = None;
         terminal.draw(|frame| {
             let background = match theme.name {
                 "Audrune" => Some(ratatui::style::Color::Rgb(11, 11, 13)),
@@ -1447,10 +1481,10 @@ fn run(
 
             let mut info_lines: Vec<Line> = info.lines().map(Line::from).collect();
             if let Some(error) = &game_error {
-                info_lines.insert(2, Line::from(format!("Freedoom: {error}")));
+                info_lines.insert(2, Line::from(format!("{game_name}: {error}")));
             } else if game.is_some() && !show_cover {
-                info_lines.insert(2, Line::from("Freedoom: F11 enlarge · Tab music"));
-            } else if game_controls && !game_keyboard.enhanced() {
+                info_lines.insert(2, Line::from(format!("{game_name}: F11 enlarge · Tab music")));
+            } else if game_controls && game_kind == Some(freedoom::GameKind::Doom) && !game_keyboard.enhanced() {
                 info_lines.insert(2, Line::from("Freedoom: limited keyboard support (try Kitty or foot)"));
             }
 
@@ -1502,8 +1536,8 @@ fn run(
             if let Some(artwork_area) = artwork_area {
                 let border = Block::default()
                     .title(if game.is_some() {
-                        if game_expanded { " FREEDOOM · F11 SHRINK " } else if game_focused { " FREEDOOM · F11 ENLARGE " } else { " FREEDOOM · TAB " }
-                    } else { " COVER " })
+                        format!(" {} · {} ", game_name.to_uppercase(), if game_expanded { "F11 SHRINK" } else if game_focused { "F11 ENLARGE" } else { "TAB" })
+                    } else { " COVER ".to_string() })
                     .borders(Borders::ALL)
                     .border_style(Style::default().fg(if game_focused { theme.accent } else { theme.border }));
                 let inner = border.inner(artwork_area);
@@ -1519,14 +1553,17 @@ fn run(
                                     inner.y + inner.height.saturating_sub(size.height) / 2,
                                     size.width, size.height,
                                 ));
+                                game_mouse_area=kitty_video_area;
                             }
                         } else {
-                            frame.render_widget(Paragraph::new("Starting Freedoom…").style(Style::default().fg(theme.text)), inner);
+                            frame.render_widget(Paragraph::new(format!("Starting {game_name}…")).style(Style::default().fg(theme.text)), inner);
                         }
                     } else {
                     let geometry_changed = game_image_area != Some((inner, game_expanded));
                     let resize = if game_expanded { ratatui_image::Resize::Scale(None) } else { ratatui_image::Resize::Fit(None) };
                     if let Some(source) = &game_frame {
+                        let size = resize.size_for(source, picker.font_size(), inner.into());
+                        if size.width>0 && size.height>0 { game_mouse_area=Some(Rect::new(inner.x,inner.y,size.width,size.height)); }
                         if geometry_changed || game_frame_dirty || game_image.is_none() {
                             // Kitty virtual placements cache their dimensions. Reuse an ID only
                             // for video frames with the same geometry; a pane resize needs a
@@ -1547,14 +1584,14 @@ fn run(
                     }
                     if let Some(image) = &mut game_image {
                         if geometry_changed && std::env::var_os("AUDRUNE_GAME_DEBUG").is_some() {
-                            eprintln!("[freedoom display] pane={:?}, image={:?}, font={:?}, expanded={game_expanded}", inner, image.size_for(resize.clone(), inner.into()), picker.font_size());
+                            freedoom::ui_debug(format_args!("[game display] pane={:?}, image={:?}, font={:?}, expanded={game_expanded}", inner, image.size_for(resize.clone(), inner.into()), picker.font_size()));
                         }
                         frame.render_stateful_widget(ratatui_image::StatefulImage::default().resize(resize), inner, image);
                         if let Some(Err(error)) = image.last_encoding_result() {
-                            eprintln!("[freedoom display] encode failed: {error}");
+                            freedoom::ui_debug(format_args!("[game display] encode failed: {error}"));
                         }
                     } else {
-                        frame.render_widget(Paragraph::new("Starting Freedoom…").style(Style::default().fg(theme.text)), inner);
+                        frame.render_widget(Paragraph::new(format!("Starting {game_name}…")).style(Style::default().fg(theme.text)), inner);
                     }
                     }
                 } else if let Some(cover) = cover.as_mut() {
@@ -1586,7 +1623,18 @@ fn run(
                 " ? Help ",
                 "?",
             ];
-            let game_options = if game_focused {
+            let game_options = if game_focused && game_kind == Some(freedoom::GameKind::Flare) {
+                [" Hold Mouse Move/Attack  Esc Menu  F11 Size  Tab Music  F12 Close ", " Hold Mouse  Esc Menu  F11 Size  Tab Music  F12 Close ", " Mouse · F11 Size · Tab · F12 ", " F11 Tab F12 "]
+            } else if game_focused && game_kind == Some(freedoom::GameKind::Tower) {
+                [" Mouse Click/Drag  B Build  Shift+Tab Game Focus  F11 Size  Tab Music  F12 Close ", " Mouse  B Build  Shift+Tab Focus  F11 Size  Tab Music  F12 Close ", " Mouse  B Build  F11 Size  Tab Music  F12 Close ", " F11 Tab F12 "]
+            } else if game_focused && game_kind.is_some_and(freedoom::GameKind::is_mouse) {
+                [" Mouse Click / Drag / Scroll  F11 Size  Tab Music  F12 Close ", " Mouse Click/Drag  F11 Size  Tab Music  F12 Close ", " Mouse · F11 Size · Tab · F12 ", " F11 Tab F12 "]
+            } else if game_focused && game_kind == Some(freedoom::GameKind::Mayor) {
+                [" ↑↓←→ Move  Space Build  [ ] Tool  1/2/3 RCI  R Road  W Wire  V Speed  Z Zoom  S Save  F11 Size  Tab Music  F12 Close ",
+                 " Arrows Move  Space Build  [ ] Tool  V Speed  Z Zoom  S Save  F11 Size  Tab  F12 ",
+                 " Arrows Move  Space Build  [ ] Tool  V Speed  S Save  F11 Size  Tab  F12 ",
+                 " Arrows  Space  [ ] Tool  F11  Tab  F12 "]
+            } else if game_focused {
                 [ " WASD Move  ←→ Turn  Space Fire  E Use  M Menu  [ ] Weapon  F11 Size  Tab Music  F12 Close ", " WASD Move  ←→ Turn  Space Fire  E Use  M Menu  [ ] Weapon  F11 Size  Tab  F12 ", " M Menu  [ ] Weapon  F11 Size  Tab Music  F12 Close ", " M Menu  [ ] Weapon  F12 " ]
             } else {
                 [ " ↑↓ Browse  Enter Play  Space Pause  F11 Size  Tab Game  Shift+D Close ", " F11 Size  Tab Game  Shift+D Close ", " Tab Game  Shift+D Close ", " Tab " ]
@@ -1815,12 +1863,12 @@ Y: import | N: skip session | I: ignore forever",
                 let h = a.height.min(10);
                 let popup = Rect::new(a.x + (a.width - w)/2, a.y + (a.height - h)/2, w, h);
                 frame.render_widget(Clear, popup);
-                let message = format!("{}\n\nEnter / Esc: continue to music", game_error.as_deref().unwrap_or("Freedoom unavailable."));
+                let message = format!("{}\n\nEnter / Esc: continue to music", game_error.as_deref().unwrap_or("Game unavailable."));
                 frame.render_widget(
                     Paragraph::new(message)
                         .wrap(ratatui::widgets::Wrap { trim: true })
                         .style(Style::default().fg(theme.text))
-                        .block(Block::default().title(" FREEDOOM UNAVAILABLE ").borders(Borders::ALL).border_style(Style::default().fg(theme.accent))),
+                        .block(Block::default().title(format!(" {} UNAVAILABLE ", game_name.to_uppercase())).borders(Borders::ALL).border_style(Style::default().fg(theme.accent))),
                     popup,
                 );
             }
@@ -1837,6 +1885,9 @@ Y: import | N: skip session | I: ignore forever",
             }
         }
 
+        if let Some(game)=game.as_ref() {
+            game.set_viewport(game_mouse_area.map(|rect|choochoo::Viewport { rect, cell_width:picker.font_size().width, cell_height:picker.font_size().height, width: game_kind.map(choochoo::dimensions).unwrap_or((640,480)).0, height: game_kind.map(choochoo::dimensions).unwrap_or((640,480)).1 }));
+        }
         // The dedicated game input thread owns terminal reads while focused.
         // The renderer can wait without delaying key dispatch to the core.
         if game_input.is_some() {
@@ -1853,7 +1904,12 @@ Y: import | N: skip session | I: ignore forever",
             continue;
         }
         if let Event::Key(key) = event {
-            if key.kind != KeyEventKind::Press {
+            if key.code == KeyCode::Tab && key.kind == KeyEventKind::Repeat {
+                if let Some(game)=game.as_ref() { let _=game.request_focus_toggle(); }
+                continue;
+            }
+            if key.kind != KeyEventKind::Press &&
+                !(key.kind == KeyEventKind::Repeat && matches!(key.code,KeyCode::Up|KeyCode::Down|KeyCode::Left|KeyCode::Right|KeyCode::Backspace)) {
                 continue;
             }
 
@@ -2083,9 +2139,11 @@ Y: import | N: skip session | I: ignore forever",
                 KeyCode::Char('?') => app.show_help = true,
                 KeyCode::Char('b') => show_themes = true,
                 KeyCode::Char('E') => show_eq = true,
-                KeyCode::Tab if game.is_some() => game_focused = true,
+                KeyCode::Tab if game.is_some() => {
+                    if game.as_ref().is_some_and(|g|g.request_focus_toggle()) {game_focused=true;}
+                },
                 KeyCode::F(11) | KeyCode::Char('+') if game.is_some() => game_expanded = !game_expanded,
-                KeyCode::Char('D') if freedoom_enabled => {
+                KeyCode::Char('D') if game_kind.is_some() => {
                     game_error = None;
                     if game.is_some() {
                         game = None;
@@ -2098,7 +2156,7 @@ Y: import | N: skip session | I: ignore forever",
                         game_error = Some("This terminal does not report Kitty or Sixel graphics support. Try Kitty or foot with graphics enabled. Music playback remains available.".into());
                         game_warning = true;
                     } else {
-                        match freedoom::Game::start() {
+                        match freedoom::Game::start(game_kind.unwrap()) {
                             Ok(started) => { game = Some(started); game_focused = true; game_expanded = false; }
                             Err(error) => { game_error = Some(error.to_string()); game_warning = true; }
                         }
