@@ -132,18 +132,41 @@ fn data_dir() -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::other("No data directory"))?;
     Ok(base.join("audrune/freedoom"))
 }
-fn game_dir() -> io::Result<PathBuf> {
-    let dir = data_dir()?;
-    for name in ["prboom_libretro.so", "prboom.wad", "freedoom1.wad"] {
-        if !dir.join(name).is_file() {
-            return Err(io::Error::other(format!(
-                "Freedoom not installed: missing {} in {}",
-                name,
-                dir.display()
-            )));
+const GAME_FILES: [&str; 3] = ["prboom_libretro.so", "prboom.wad", "freedoom1.wad"];
+
+struct GamePaths {
+    assets: PathBuf,
+    state: PathBuf,
+}
+
+// Prefer the installed immutable payload, then the portable/development
+// payload. Keep the old user-installed files as a compatibility fallback.
+// Never load a native library based on the caller's working directory.
+fn asset_dir(exe: &std::path::Path, state: &std::path::Path) -> io::Result<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(bin) = exe.parent() {
+        candidates.push(bin.join("assets/freedoom"));
+        if let Some(prefix) = bin.parent() {
+            candidates.push(prefix.join("share/audrune/freedoom"));
+            if prefix.file_name().is_some_and(|name| name == "target")
+                && let Some(project) = prefix.parent()
+            {
+                candidates.push(project.join("assets/freedoom"));
+            }
         }
     }
-    dir.canonicalize()
+    candidates.push(state.to_path_buf());
+    candidates.into_iter()
+        .find(|dir| GAME_FILES.iter().all(|name| dir.join(name).is_file()))
+        .ok_or_else(|| io::Error::other("Optional game data is missing. Reinstall the complete Audrune package."))?
+        .canonicalize()
+}
+
+fn game_paths() -> io::Result<GamePaths> {
+    let state = data_dir()?;
+    let assets = asset_dir(&std::env::current_exe()?, &state)?;
+    std::fs::create_dir_all(&state)?;
+    Ok(GamePaths { assets, state: state.canonicalize()? })
 }
 
 // Enable true press/release reporting only while the game has keyboard focus.
@@ -245,12 +268,12 @@ fn configure_worker_stdio(
 
 impl Game {
     pub fn start() -> io::Result<Self> {
-        let dir = game_dir()?;
+        let paths = game_paths()?;
         let mut command = Command::new(std::env::current_exe()?);
-        command.arg("--freedoom-worker").current_dir(&dir);
+        command.arg("--freedoom-worker").current_dir(&paths.state);
         configure_worker_stdio(
             &mut command,
-            &dir,
+            &paths.state,
             std::env::var_os("AUDRUNE_GAME_DEBUG").is_some(),
         )?;
         let mut child = command.spawn()?;
@@ -531,7 +554,8 @@ struct Variable {
 }
 
 struct Host {
-    directory: CString,
+    assets_directory: CString,
+    save_directory: CString,
     core_path: CString,
     options: HashMap<Vec<u8>, CString>,
     pixel_format: u32,
@@ -569,8 +593,12 @@ unsafe extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
                     *data.cast::<bool>() = true;
                     true
                 } // can duplicate frames
-                9 | 30 | 31 => {
-                    *data.cast::<*const c_char>() = host.directory.as_ptr();
+                9 | 30 => {
+                    *data.cast::<*const c_char>() = host.assets_directory.as_ptr();
+                    true
+                }
+                31 => {
+                    *data.cast::<*const c_char>() = host.save_directory.as_ptr();
                     true
                 }
                 19 => {
@@ -731,18 +759,20 @@ unsafe extern "C" fn input_state(port: u32, device: u32, _: u32, id: u32) -> i16
 }
 
 pub fn worker() -> io::Result<()> {
-    let dir = game_dir()?;
-    let core_path = dir.join("prboom_libretro.so");
-    let wad_path = dir.join("freedoom1.wad");
+    let paths = game_paths()?;
+    let core_path = paths.assets.join("prboom_libretro.so");
+    let wad_path = paths.assets.join("freedoom1.wad");
     let cpath = |path: &std::path::Path| {
         CString::new(path.as_os_str().as_bytes()).map_err(io::Error::other)
     };
     let wad = cpath(&wad_path)?;
-    let directory = cpath(&dir)?;
+    let assets_directory = cpath(&paths.assets)?;
+    let save_directory = cpath(&paths.state)?;
     let core = cpath(&core_path)?;
     HOST.with(|h| {
         *h.borrow_mut() = Some(Host {
-            directory,
+            assets_directory,
+            save_directory,
             core_path: core,
             options: HashMap::new(),
             pixel_format: 0,
@@ -974,6 +1004,32 @@ mod tests {
         buttons.event(0x40 | 7, later);
         assert_eq!(buttons.mask(later + Duration::from_millis(100)), 1 << 7);
         assert_eq!(buttons.mask(later + Duration::from_millis(300)), 0);
+    }
+
+    #[test]
+    fn bundled_assets_precede_legacy_user_files() {
+        let root = std::env::temp_dir().join(format!("audrune-asset-test-{}", std::process::id()));
+        let legacy = root.join("user");
+        let native = root.join("usr/share/audrune/freedoom");
+        let portable = root.join("portable/assets/freedoom");
+        let dev = root.join("project/assets/freedoom");
+        let install = |dir: &std::path::Path| {
+            std::fs::create_dir_all(dir).unwrap();
+            for name in GAME_FILES { std::fs::write(dir.join(name), []).unwrap(); }
+        };
+        install(&legacy);
+        install(&native);
+        install(&portable);
+        install(&dev);
+        for (exe, want) in [
+            (root.join("usr/bin/audrune"), &native),
+            (root.join("portable/audrune"), &portable),
+            (root.join("project/target/release/audrune"), &dev),
+            (root.join("other/audrune"), &legacy),
+        ] {
+            assert_eq!(asset_dir(&exe, &legacy).unwrap(), want.canonicalize().unwrap());
+        }
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

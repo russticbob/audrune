@@ -1,17 +1,21 @@
 pkgbase = audrune
 	pkgdesc = A terminal music player written in Rust
-	pkgver = 0.8.3rc3.1
+	pkgver = 0.8.3rc3.2
 	pkgrel = 1
 	url = https://github.com/russticbob/audrune
 	arch = x86_64
 	license = GPL-3.0-only
+	license = GPL-2.0-or-later
+	license = BSD-3-Clause
 	makedepends = cargo
 	makedepends = git
+	makedepends = curl
+	makedepends = unzip
 	depends = alsa-lib
 	depends = glibc
 	depends = gcc-libs
 	options = !lto
-	source = audrune::git+https://github.com/russticbob/audrune.git#tag=v0.8.3-rc3.1
+	source = audrune::git+https://github.com/russticbob/audrune.git#tag=v0.8.3-rc3.2
 	sha256sums = SKIP
 
 pkgname = audrune

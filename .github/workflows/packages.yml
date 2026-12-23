@@ -25,9 +25,9 @@ jobs:
         shell: bash
         run: |
           case '${{ matrix.format }}' in
-            deb) apt-get update && apt-get install -y build-essential git curl ca-certificates pkg-config libasound2-dev cmake clang dpkg-dev ;;
-            rpm) dnf install -y gcc gcc-c++ git curl ca-certificates pkgconf-pkg-config alsa-lib-devel cmake clang rpm-build ;;
-            arch) pacman -Syu --noconfirm --needed base-devel git curl alsa-lib cmake clang ;;
+            deb) apt-get update && apt-get install -y build-essential git curl ca-certificates pkg-config libasound2-dev cmake clang dpkg-dev python3 unzip ;;
+            rpm) dnf install -y gcc gcc-c++ git curl ca-certificates pkgconf-pkg-config alsa-lib-devel cmake clang rpm-build python3 unzip ;;
+            arch) pacman -Syu --noconfirm --needed base-devel git curl alsa-lib cmake clang python unzip ;;
           esac
       - uses: actions/checkout@v6
       - name: Build and test
@@ -38,6 +38,8 @@ jobs:
           cargo test --locked
           cargo build --release --locked
           target/release/audrune --version
+          bash packaging/build-freedoom.sh assets/freedoom
+          python3 packaging/test-freedoom.py target/release/audrune
       - name: Package
         shell: bash
         run: |

@@ -1,13 +1,13 @@
 pkgname=audrune
-pkgver=0.8.3rc3.1
-_pkgver=0.8.3-rc3.1
+pkgver=0.8.3rc3.2
+_pkgver=0.8.3-rc3.2
 pkgrel=1
 pkgdesc="A terminal music player written in Rust"
 arch=('x86_64')
 url="https://github.com/russticbob/audrune"
-license=('GPL-3.0-only')
+license=('GPL-3.0-only' 'GPL-2.0-or-later' 'BSD-3-Clause')
 depends=('alsa-lib' 'glibc' 'gcc-libs')
-makedepends=('cargo' 'git')
+makedepends=('cargo' 'git' 'curl' 'unzip')
 options=('!lto')
 source=("audrune::git+${url}.git#tag=v${_pkgver}")
 sha256sums=('SKIP')
@@ -16,6 +16,7 @@ prepare() {
     cd "$srcdir/audrune"
     export CARGO_HOME="$srcdir/cargo-home"
     cargo fetch --locked
+    bash packaging/build-freedoom.sh assets/freedoom
 }
 
 build() {
@@ -41,6 +42,9 @@ package() {
         "$pkgdir/usr/share/doc/audrune/README.md"
 
     install -Dm644 CHANGELOG.md "$pkgdir/usr/share/doc/audrune/CHANGELOG.md"
+
+    mkdir -p "$pkgdir/usr/share/audrune"
+    cp -a assets/freedoom "$pkgdir/usr/share/audrune/"
 
     install -Dm644 LICENSE \
         "$pkgdir/usr/share/licenses/audrune/LICENSE"

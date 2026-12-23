@@ -4,6 +4,12 @@ All notable changes to AUDRUNE will be documented in this file.
 
 AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta or release candidates.
 
+## [0.8.3-rc3.2] - 2026-12-22
+
+### Fixed
+- Include all optional runtime resources in native and portable packages.
+- Verify optional worker startup with a clean user profile during packaging.
+
 ## [0.8.3-rc3.1] - 2026-12-22
 
 ### Fixed
