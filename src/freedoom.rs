@@ -399,10 +399,10 @@ impl Game {
         let (state, flag) = match kind {
             GameKind::Doom => (game_paths()?.state, "--freedoom-worker"),
             GameKind::Mayor => (crate::mayor::paths()?.1, "--mayor-worker"),
-            GameKind::Train => { crate::choochoo::xvfb()?; (crate::choochoo::paths(kind)?.1, "--choochoo-worker") },
-            GameKind::Civ => { crate::choochoo::xvfb()?; (crate::choochoo::paths(kind)?.1, "--onemoreturn-worker") },
+            GameKind::Train => { #[cfg(unix)] crate::choochoo::xvfb()?; (crate::choochoo::paths(kind)?.1, "--choochoo-worker") },
+            GameKind::Civ => { #[cfg(unix)] crate::choochoo::xvfb()?; (crate::choochoo::paths(kind)?.1, "--onemoreturn-worker") },
             GameKind::Tower => (crate::goingup::paths()?.1, "--goingup-worker"),
-            GameKind::Flare => { crate::choochoo::xvfb()?; (crate::choochoo::paths(kind)?.1, "--lootgoblin-worker") },
+            GameKind::Flare => { #[cfg(unix)] crate::choochoo::xvfb()?; (crate::choochoo::paths(kind)?.1, "--lootgoblin-worker") },
         };
         let mut command = if cfg!(windows) && kind == GameKind::Tower {
             let (assets, _) = crate::goingup::paths()?;

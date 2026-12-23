@@ -159,6 +159,22 @@ with tempfile.TemporaryDirectory(prefix="audrune-win-worker-") as home:
                 p.changed(first,(320,284))
                 p.stop()
                 assert (pathlib.Path(home)/"audrune/mayor/city.cty").stat().st_size>20000
+        elif MODE=="choochoo":
+            p=start("--choochoo-worker",env,home)
+            first=p.frame((640,480),timeout=35)
+            assert len(set(first))>16, "No actual OpenTTD pixels"
+            # New Game has a stable toolbar button in the center of the title
+            # menu; background animated pixels outside it cannot satisfy this.
+            def menu_region(f):
+                return b"".join(f[(y*640+270)*3:(y*640+370)*3] for y in range(108,126))
+            initial=menu_region(first)
+            mouse(p,320,118)
+            end=time.monotonic()+20
+            while time.monotonic()<end:
+                if menu_region(p.frame((640,480)))!=initial: break
+            else:
+                raise AssertionError("OpenTTD did not react to the New Game click")
+            p.stop()
         elif MODE=="goingup":
             p=start("--goingup-worker",env,home)
             first=p.frame((640,480))

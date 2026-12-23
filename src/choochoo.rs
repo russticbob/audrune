@@ -9,17 +9,15 @@ use crossterm::event::{
 #[cfg(unix)]
 use image::RgbImage;
 use ratatui::layout::Rect;
-use std::{io, path::PathBuf};
+use std::{io, fs, path::{Path, PathBuf}};
 #[cfg(unix)]
 use std::{
     ffi::{CString, c_char, c_void},
-    fs,
     io::{Read, Write},
     os::unix::{
         fs::{DirBuilderExt, OpenOptionsExt},
         process::CommandExt,
     },
-    path::Path,
     process::{Child, Command, Stdio},
     sync::mpsc,
     thread,
@@ -284,7 +282,6 @@ fn ini_option(text: &str, section: &str, key: &str, value: &str, replace: bool) 
     }
     lines.join("\n") + "\n"
 }
-#[cfg(unix)]
 fn prepare_train_profile(state: &Path) -> io::Result<()> {
     let private = state.join("private.cfg");
     let private_text = match fs::read_to_string(&private) {
@@ -596,19 +593,8 @@ mod tests {
     }
 }
 
-// Windows capture is a separate milestone: do not run the Linux X11 engine
-// or silently launch a game in an external window.
 #[cfg(windows)]
-pub fn xvfb() -> io::Result<PathBuf> {
-    Err(io::Error::other("This game's embedded Windows capture backend is not implemented in this development build."))
-}
+#[path = "choochoo_windows.rs"]
+mod native_windows;
 #[cfg(windows)]
-pub fn paths(_: GameKind) -> io::Result<(PathBuf, PathBuf)> {
-    xvfb()?;
-    unreachable!()
-}
-#[cfg(windows)]
-pub fn worker(_: GameKind) -> io::Result<()> {
-    xvfb()?;
-    unreachable!()
-}
+pub use native_windows::{paths, worker};

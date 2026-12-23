@@ -57,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [freedoom, mayor, goingup]
+        game: [freedoom, mayor, goingup, choochoo]
     env:
       AUDRUNE_TARGET_OS: windows
       AUDRUNE_BUILD_JOBS: "4"
@@ -74,11 +74,16 @@ jobs:
           sudo apt-get install -y g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64 fonts-dejavu-core python3-pil fontconfig
       - name: Build ${{ matrix.game }} Windows payload
         run: |
-          bash "packaging/build-${{ matrix.game }}.sh" "assets/${{ matrix.game }}"
+          if [ '${{ matrix.game }}' = choochoo ]; then
+            bash packaging/build-choochoo-windows.sh assets/choochoo
+          else
+            bash "packaging/build-${{ matrix.game }}.sh" "assets/${{ matrix.game }}"
+          fi
           case '${{ matrix.game }}' in
             freedoom) file assets/freedoom/prboom_libretro.dll | grep 'PE32+' ;;
             mayor) file assets/mayor/mayor_core.dll | grep 'PE32+' ;;
             goingup) file assets/goingup/tower.exe | grep 'PE32+' ;;
+            choochoo) file assets/choochoo/openttd.exe | grep 'PE32+' ;;
           esac
       - uses: actions/upload-artifact@v6
         with:
@@ -91,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [freedoom, mayor, goingup]
+        game: [freedoom, mayor, goingup, choochoo]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
