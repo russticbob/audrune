@@ -31,6 +31,30 @@ pub fn supports_graphics(protocol: ratatui_image::picker::ProtocolType) -> bool 
     matches!(protocol, ProtocolType::Kitty | ProtocolType::Sixel)
 }
 
+// ratatui-image prefixes Sixel with a row-by-row erase for transparent
+// still images. Opaque game frames replace their own pixels; erasing the
+// live frame before the next one arrives causes visible flashing.
+pub fn sixel_video_payload(packet: &str) -> Option<&str> {
+    let start = packet.find("\x1bP")?;
+    let payload = &packet[start..];
+    if payload.ends_with("\x1b\\") { Some(payload) } else { None }
+}
+
+#[cfg(test)]
+mod sixel_video_tests {
+    use super::sixel_video_payload;
+
+    #[test]
+    fn video_retains_dcs_but_drops_row_erase() {
+        let dcs = "\x1bP0;0;0q#0;2;0;0;0~\x1b\\";
+        let packet = format!("\x1b[20X\x1b[1B\x1b[20X\x1b[1B\x1b[2A{dcs}");
+        assert_eq!(sixel_video_payload(&packet), Some(dcs));
+        assert_eq!(sixel_video_payload(dcs), Some(dcs));
+        assert_eq!(sixel_video_payload("text"), None);
+        assert_eq!(sixel_video_payload("\x1bPbroken"), None);
+    }
+}
+
 // Use a real Kitty graphics placement for video rather than the virtual
 // Unicode placeholders used for cover art. The terminal scales the source
 // to the entire target rectangle, including after a live pane resize.

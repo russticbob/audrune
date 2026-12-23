@@ -898,6 +898,9 @@ fn run(
     let game_graphics_supported = freedoom::supports_graphics(picker.protocol_type());
     let native_kitty_video = matches!(picker.protocol_type(), ratatui_image::picker::ProtocolType::Kitty)
         && !picker.tmux_detected();
+    let native_sixel_video = cfg!(windows)
+        && matches!(picker.protocol_type(), ratatui_image::picker::ProtocolType::Sixel)
+        && !picker.tmux_detected();
     let pixel_mouse = !picker.tmux_detected() && (native_kitty_video || std::env::var("TERM").is_ok_and(|term|term.starts_with("foot")));
     let mut kitty_video = freedoom::KittyVideo::default();
     let mut game = None;
@@ -1588,6 +1591,16 @@ fn run(
                             freedoom::ui_debug(format_args!("[game display] pane={:?}, image={:?}, font={:?}, expanded={game_expanded}", inner, image.size_for(resize.clone(), inner.into()), picker.font_size()));
                         }
                         frame.render_stateful_widget(ratatui_image::StatefulImage::default().resize(resize), inner, image);
+                        if native_sixel_video && !geometry_changed {
+                            // Keep the previous opaque game image visible until the next
+                            // Sixel DCS replaces it. Still images and pane changes retain
+                            // the library's normal clearing behaviour.
+                            if let Some(cell) = frame.buffer_mut().cell_mut((inner.x, inner.y)) {
+                                if let Some(payload) = freedoom::sixel_video_payload(cell.symbol()).map(str::to_owned) {
+                                    cell.set_symbol(&payload);
+                                }
+                            }
+                        }
                         if let Some(Err(error)) = image.last_encoding_result() {
                             freedoom::ui_debug(format_args!("[game display] encode failed: {error}"));
                         }
