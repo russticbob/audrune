@@ -64,7 +64,7 @@ jobs:
             assets/onemoreturn
             assets/goingup
             assets/lootgoblin
-          key: audrune-payload-${{ matrix.format }}-${{ steps.abi.outputs.key }}-${{ hashFiles('packaging/build-freedoom.sh', 'packaging/build-mayor.sh', 'packaging/build-choochoo.sh', 'packaging/build-onemoreturn.sh', 'packaging/build-goingup.sh', 'packaging/build-lootgoblin.sh', 'packaging/*-bridge.*', 'packaging/choochoo-x11.c', 'packaging/goingup-font.py', 'packaging/patch-goingup.py') }}
+          key: audrune-payload-${{ matrix.format }}-${{ steps.abi.outputs.key }}-${{ hashFiles('packaging/build-freedoom.sh', 'packaging/build-mayor.sh', 'packaging/build-choochoo.sh', 'packaging/build-onemoreturn.sh', 'packaging/build-goingup.sh', 'packaging/build-lootgoblin.sh', 'packaging/*-bridge.*', 'packaging/choochoo-x11.c', 'packaging/goingup-lock-*.go', 'packaging/goingup-font.py', 'packaging/patch-goingup.py') }}
       - name: Build bundled runtime resources
         if: steps.payload.outputs.cache-hit != 'true'
         shell: bash

@@ -43,3 +43,59 @@ jobs:
         with:
           name: audrune-windows-dev
           path: dist/audrune-windows-dev.zip
+  payload:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [freedoom, mayor, goingup]
+    env:
+      AUDRUNE_TARGET_OS: windows
+      AUDRUNE_BUILD_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        if: matrix.game == 'goingup'
+        with:
+          go-version: "1.25.x"
+          cache: false
+      - name: Install cross-compiler and source-build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64 fonts-dejavu-core python3-pil fontconfig
+      - name: Build ${{ matrix.game }} Windows payload
+        run: |
+          bash "packaging/build-${{ matrix.game }}.sh" "assets/${{ matrix.game }}"
+          case '${{ matrix.game }}' in
+            freedoom) file assets/freedoom/prboom_libretro.dll | grep 'PE32+' ;;
+            mayor) file assets/mayor/mayor_core.dll | grep 'PE32+' ;;
+            goingup) file assets/goingup/tower.exe | grep 'PE32+' ;;
+          esac
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-payload-${{ matrix.game }}
+          path: assets/${{ matrix.game }}
+          if-no-files-found: error
+  worker-tests:
+    runs-on: windows-latest
+    needs: [native-player, payload]
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [freedoom, mayor, goingup]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: audrune-windows-dev
+          path: preview
+      - name: Extract native preview
+        shell: pwsh
+        run: Expand-Archive preview/audrune-windows-dev.zip -DestinationPath preview
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-payload-${{ matrix.game }}
+          path: preview/audrune-preview/assets/${{ matrix.game }}
+      - name: Verify actual frames and game state
+        shell: pwsh
+        run: python packaging/test-windows-workers.py preview/audrune-preview/audrune.exe ${{ matrix.game }}
