@@ -20,6 +20,8 @@ fi
 mkdir -p "${AUDRUNE_PACKAGE_DIR:-dist-ci}"
 out=$(realpath "${AUDRUNE_PACKAGE_DIR:-dist-ci}")
 root=$(mktemp -d)
+# The package archive root must have normal directory permissions.
+chmod 755 "$root"
 trap 'rm -rf "$root"' EXIT
 install -Dm755 target/release/audrune "$root/usr/bin/audrune"
 install -Dm644 docs/audrune.1 "$root/usr/share/man/man1/audrune.1"
@@ -80,9 +82,6 @@ case "$format" in
     extracted="$root/extracted/$portable"
     bash packaging/check-payload.sh verify "$extracted/assets"
     test -s "$extracted/man/man1/audrune.1"
-    # mktemp creates a root-only staging directory; let the test user
-    # traverse this disposable archive extraction without giving write access.
-    chmod a+rx "$root"
     bash packaging/run-smoke-tests.sh "$extracted/audrune"
   fi
   ;;

@@ -9,6 +9,9 @@ if [[ $# == 0 ]]; then
 fi
 runner=()
 if [[ $EUID == 0 ]]; then
+    # Minimal CI containers do not necessarily have the X11 socket directory.
+    # Xvfb refuses to create it as a non-root user. Match the normal desktop setup.
+    install -d -o root -g root -m 1777 /tmp/.X11-unix
     runner=(setpriv --reuid "$(id -u nobody)" --regid "$(id -g nobody)" --clear-groups)
 fi
 for game in "$@"; do

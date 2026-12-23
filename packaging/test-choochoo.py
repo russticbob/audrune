@@ -40,7 +40,8 @@ def new_game_button(img):
         count = sum(stripe[i:i+3] == orange for i in range(0, len(stripe), 3))
         if count >= 45:
             rows.append(y)
-    assert rows, "Could not locate OpenTTD New Game button"
+    if not rows:
+        return None
     top = rows[0]
     bottom = top
     for y in rows[1:]:
@@ -59,10 +60,22 @@ with tempfile.TemporaryDirectory(prefix="audrune-choochoo-test-") as home:
         p = subprocess.Popen([exe, "--choochoo-worker"], env=env, stdin=subprocess.PIPE,
                              stdout=subprocess.PIPE, stderr=log, bufsize=0)
         try:
-            before = frames_for(p, 4, frame(p))
-            assert len(set(before)) > 100, "No rendered OpenTTD title"
+            # The worker can emit the blank Xvfb root before SDL has mapped its
+            # title window. Wait for the real title/menu, not an arbitrary delay.
+            before = frame(p)
+            deadline = time.monotonic() + 30
+            button = None
+            while time.monotonic() < deadline:
+                if len(set(before)) > 100:
+                    button = new_game_button(before)
+                    if button is not None:
+                        break
+                if p.poll() is not None:
+                    raise AssertionError(f"OpenTTD worker exited during startup ({p.returncode})")
+                before = frames_for(p, .5, before)
+            assert button is not None, f"No rendered OpenTTD menu after 30s ({len(set(before))} distinct channel values)"
             assert "participate_survey = no" in (state/"private.cfg").read_text()
-            x, y = new_game_button(before)
+            x, y = button
             pointer(p, 1, x, y)
             before = frames_for(p, .35, before)
             pointer(p, 2, x, y)
