@@ -1,5 +1,7 @@
 //! Desktop game subprocesses, private virtual display, and terminal input transport.
 use crate::freedoom::GameKind;
+#[path = "game_window.rs"]
+mod game_window;
 use crossterm::event::{
     KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
@@ -293,9 +295,9 @@ fn prepare_train_profile(state: &Path) -> io::Result<()> {
     // Also support legacy/versionless profiles: OpenTTD reads their network
     // settings from the generic config. Preserve any existing survey choice.
     let updated = ini_option(&original, "network", "participate_survey", "no", false);
-    // On SDL2-compat, a windowed game can be placed outside the virtual
-    // framebuffer. Fullscreen affects only the private Xvfb display.
-    let updated = ini_option(&updated, "misc", "fullscreen", "true", true);
+    // In private Xvfb we manage window geometry ourselves. SDL fullscreen
+    // can select a mode larger than the framebuffer on minimal SDL2-compat.
+    let updated = ini_option(&updated, "misc", "fullscreen", "false", true);
     if updated != original || !config.exists() { fs::write(config, updated)?; }
     Ok(())
 }
@@ -453,6 +455,12 @@ max_fps=40
             .env("XDG_DATA_HOME", &state)
             .env("XDG_CONFIG_HOME", &state),
     )?;
+    // The capture connection reads the fixed root framebuffer; a separate
+    // private X11 connection pins OpenTTD's top-level window to that rectangle.
+    let train_window = if kind == GameKind::Train {
+        Some(game_window::WindowFitter::open(&display_c)?)
+    } else { None };
+    let mut next_fit = Instant::now();
     let (tx, rx) = mpsc::sync_channel(128);
     thread::spawn(move || {
         let mut input = io::stdin().lock();
@@ -501,6 +509,12 @@ max_fps=40
         if server.0.try_wait()?.is_some() {
             break;
         }
+        if let Some(fitter) = &train_window {
+            if Instant::now() >= next_fit {
+                next_fit = Instant::now() + Duration::from_millis(250);
+                fitter.fit(width, height);
+            }
+        }
         if Instant::now() >= deadline {
             deadline = Instant::now() + Duration::from_millis(if kind == GameKind::Flare { 40 } else { 90 });
             if unsafe { capture(ctx, next.as_mut_ptr(), width as i32, height as i32) } == 0 {
@@ -520,12 +534,12 @@ mod tests {
     use super::*;
     #[test]
     fn train_profile_preserves_preferences_and_supports_legacy_survey() {
-        let old = "[misc]\ngui_scale = 100\nfullscreen = false\n\n[network]\nserver_name = Mine\n";
+        let old = "[misc]\ngui_scale = 100\nfullscreen = true\n\n[network]\nserver_name = Mine\n";
         let text = ini_option(old, "network", "participate_survey", "no", false);
-        let text = ini_option(&text, "misc", "fullscreen", "true", true);
+        let text = ini_option(&text, "misc", "fullscreen", "false", true);
         assert!(text.contains("gui_scale = 100"));
-        assert!(text.contains("fullscreen = true"));
-        assert!(!text.contains("fullscreen = false"));
+        assert!(text.contains("fullscreen = false"));
+        assert!(!text.contains("fullscreen = true"));
         assert!(text.contains("server_name = Mine\nparticipate_survey = no"));
         let opt_in = "[network]\nparticipate_survey = yes\n";
         assert_eq!(ini_option(opt_in, "network", "participate_survey", "no", false), opt_in);
