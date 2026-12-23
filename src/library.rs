@@ -22,23 +22,22 @@ pub struct Song {
 }
 
 pub fn scan_music(roots: &[PathBuf]) -> Vec<Song> {
-    scan_music_impl(roots, true)
+    scan_music_with_user_count(roots).0
 }
 
-pub fn scan_user_music(roots: &[PathBuf]) -> Vec<Song> {
-    scan_music_impl(roots, false)
-}
-
-fn scan_music_impl(roots: &[PathBuf], include_demo: bool) -> Vec<Song> {
+// Scan the real library once, then append any bundled demo tracks. The
+// startup roast uses the real-library slice, not the player's demo content.
+pub fn scan_music_with_user_count(roots: &[PathBuf]) -> (Vec<Song>, usize) {
     let mut songs = Vec::new();
     let mut visited = HashSet::new();
     for root in roots {
         scan_directory(root, &mut songs, &mut visited);
     }
-    if include_demo && let Some(demo_dir) = find_demo_directory() {
+    let user_count = songs.len();
+    if let Some(demo_dir) = find_demo_directory() {
         scan_directory(&demo_dir, &mut songs, &mut visited);
     }
-    songs
+    (songs, user_count)
 }
 
 fn find_demo_directory() -> Option<PathBuf> {

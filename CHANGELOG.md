@@ -4,6 +4,13 @@ All notable changes to AUDRUNE will be documented in this file.
 
 AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta or release candidates.
 
+## [0.8.3-rc3.1] - 2026-12-22
+
+### Fixed
+- Isolate background process output so it cannot corrupt the terminal interface.
+- Correct optional startup command behavior and preserve responsive text wrapping.
+- Avoid a redundant music-library scan during startup.
+
 ## [0.8.3-rc3] - 2026-12-22
 
 ### Added

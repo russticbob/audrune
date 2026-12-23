@@ -357,10 +357,6 @@ fn main() -> io::Result<()> {
     }
 
     let mut roots = locations::load()?;
-    if cli.roast.is_some() {
-        roast::print(&library::scan_user_music(&roots));
-        return Ok(());
-    }
     if let Some(path) = cli.add_library {
         let path = path.canonicalize()?;
         if !path.is_dir() {
@@ -384,7 +380,17 @@ fn main() -> io::Result<()> {
         }
         return Ok(());
     }
-    let songs = library::scan_music(&roots);
+    let (songs, user_count) = library::scan_music_with_user_count(&roots);
+    let roast_requested = cli.roast.is_some();
+    // Preserve text output for scripts and pipes. Interactive invocations
+    // get a startup screen and then enter the regular player.
+    if roast_requested {
+        use std::io::IsTerminal;
+        if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+            roast::print(&songs[..user_count]);
+            return Ok(());
+        }
+    }
 
     enable_raw_mode()?;
 
@@ -409,7 +415,13 @@ fn main() -> io::Result<()> {
         }
     };
 
-    let result = run(&mut terminal, &songs, picker, cli.hurtmeplenty);
+    let result = (|| {
+        if roast_requested {
+            roast::show(&mut terminal, &songs[..user_count])?;
+            terminal.clear()?;
+        }
+        run(&mut terminal, &songs, picker, cli.hurtmeplenty)
+    })();
 
     let _ = disable_raw_mode();
     let _ = execute!(terminal.backend_mut(), LeaveAlternateScreen);

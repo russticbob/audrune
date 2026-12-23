@@ -226,16 +226,34 @@ pub struct Game {
     latest: Arc<Mutex<Option<RgbImage>>>,
     ended: Arc<AtomicBool>,
 }
+// The native core writes directly to stdout/stderr. The worker reserves
+// stdout for frames and redirects engine stdout to stderr, so stderr must
+// never inherit the interactive player's terminal.
+fn configure_worker_stdio(
+    command: &mut Command,
+    dir: &std::path::Path,
+    debug: bool,
+) -> io::Result<()> {
+    let stderr = if debug {
+        Stdio::from(File::create(dir.join("worker.log"))?)
+    } else {
+        Stdio::null()
+    };
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(stderr);
+    Ok(())
+}
+
 impl Game {
     pub fn start() -> io::Result<Self> {
         let dir = game_dir()?;
-        let mut child = Command::new(std::env::current_exe()?)
-            .arg("--freedoom-worker")
-            .current_dir(dir)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()?;
+        let mut command = Command::new(std::env::current_exe()?);
+        command.arg("--freedoom-worker").current_dir(&dir);
+        configure_worker_stdio(
+            &mut command,
+            &dir,
+            std::env::var_os("AUDRUNE_GAME_DEBUG").is_some(),
+        )?;
+        let mut child = command.spawn()?;
         let input = Arc::new(Mutex::new(child.stdin.take()));
         let mut output = child
             .stdout
@@ -956,6 +974,33 @@ mod tests {
         buttons.event(0x40 | 7, later);
         assert_eq!(buttons.mask(later + Duration::from_millis(100)), 1 << 7);
         assert_eq!(buttons.mask(later + Duration::from_millis(300)), 0);
+    }
+
+    #[test]
+    fn worker_logs_never_inherit_terminal() {
+        // Simulate native engine logs while preserving the binary frame pipe.
+        let mut command = Command::new("sh");
+        command.args(["-c", "printf frame; printf engine-log >&2"]);
+        configure_worker_stdio(&mut command, std::path::Path::new("."), false).unwrap();
+        let output = command.output().unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, b"frame");
+        assert!(output.stderr.is_empty());
+
+        let dir = std::env::temp_dir().join(format!(
+            "audrune-worker-stdio-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir(&dir).unwrap();
+        let mut command = Command::new("sh");
+        command.args(["-c", "printf frame; printf engine-log >&2"]);
+        configure_worker_stdio(&mut command, &dir, true).unwrap();
+        let output = command.output().unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, b"frame");
+        assert!(output.stderr.is_empty());
+        assert_eq!(std::fs::read(dir.join("worker.log")).unwrap(), b"engine-log");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

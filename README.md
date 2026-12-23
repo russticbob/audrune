@@ -12,7 +12,7 @@ AUDRUNE brings local music libraries, playlist management, playback queues, and 
 
 Built for Linux users who want control over their music without leaving the terminal.
 
-**Latest version: v0.8.3-rc3** · **License: GPLv3** · **Platform: Linux**
+**Latest version: v0.8.3-rc3.1** · **License: GPLv3** · **Platform: Linux**
 
 [Download AUDRUNE](https://github.com/russticbob/audrune/releases) · [Report a Bug](https://github.com/russticbob/audrune/issues) · [Source Code](https://github.com/russticbob/audrune)
 
@@ -90,7 +90,7 @@ Screenshots of the current library browser and Now Playing interface will be add
 
 ## Installation
 
-**Current release: v0.8.3-rc3**
+**Current release: v0.8.3-rc3.1**
 
 AUDRUNE currently targets **Linux x86-64**.
 
@@ -100,13 +100,13 @@ Download release packages from the [AUDRUNE GitHub Releases](https://github.com/
 
 For Arch Linux, CachyOS, EndeavourOS, and other compatible distributions, download:
 
-`audrune-0.8.3rc3-1-x86_64.pkg.tar.zst`
+`audrune-0.8.3rc3.1-1-x86_64.pkg.tar.zst`
 
 Open a terminal in your download directory:
 
 ```bash
 cd ~/Downloads
-sudo pacman -U ./audrune-0.8.3rc3-1-x86_64.pkg.tar.zst
+sudo pacman -U ./audrune-0.8.3rc3.1-1-x86_64.pkg.tar.zst
 ```
 
 Launch AUDRUNE:
@@ -122,13 +122,13 @@ Pacman handles the package's declared runtime dependencies.
 Download the DEB from the release page and install it:
 
 ```bash
-sudo apt install ./audrune_0.8.3.rc3_amd64.deb
+sudo apt install ./audrune_0.8.3.rc3.1_amd64.deb
 ```
 
 ### Fedora 43 (RPM)
 
 ```bash
-sudo dnf install ./audrune-0.8.3-0.1.rc3.x86_64.rpm
+sudo dnf install ./audrune-0.8.3-0.1.rc3.1.x86_64.rpm
 ```
 
 Both packages were built and installation-tested in CI. Desktop playback on these distributions remains to be tested.
@@ -139,19 +139,19 @@ For other compatible Linux distributions, use the portable archive or build from
 
 Download:
 
-`audrune-v0.8.3-rc3-linux-x86_64.tar.gz`
+`audrune-v0.8.3-rc3.1-linux-x86_64.tar.gz`
 
 Extract it:
 
 ```bash
 cd ~/Downloads
-tar -xzf audrune-v0.8.3-rc3-linux-x86_64.tar.gz
+tar -xzf audrune-v0.8.3-rc3.1-linux-x86_64.tar.gz
 ```
 
 Enter the extracted directory:
 
 ```bash
-cd audrune-v0.8.3-rc3-linux-x86_64
+cd audrune-v0.8.3-rc3.1-linux-x86_64
 ```
 
 Launch:
@@ -252,7 +252,7 @@ All packages target x86-64. Native package builds, installation and removal pass
 When a matching checksum file is available, verify your download before extracting it:
 
 ```bash
-sha256sum -c audrune-v0.8.3-rc3-linux-x86_64.tar.gz.sha256
+sha256sum -c audrune-v0.8.3-rc3.1-linux-x86_64.tar.gz.sha256
 ```
 
 A successful verification reports `OK`.
@@ -288,7 +288,7 @@ CLI library options: `--add-library DIRECTORY`, `--remove-library DIRECTORY`, `-
 **Album:** AUDRUNE ORIGINALS  
 **Format:** FLAC
 
-Every official v0.8.3-rc3 distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
+Every official v0.8.3-rc3.1 distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
 
 Because even a terminal music player deserves some ridiculously heavy guitar riffs.
 
@@ -488,7 +488,7 @@ Additional contribution guidelines will be introduced as the project matures.
 
 ## Project Status
 
-**AUDRUNE v0.8.3-rc3 — Release Candidate**
+**AUDRUNE v0.8.3-rc3.1 — Release Candidate**
 
 AUDRUNE provides functional local music browsing, playback, queue management, playlists, and shuffle/repeat controls.
 

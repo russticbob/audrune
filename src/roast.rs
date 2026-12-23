@@ -456,13 +456,17 @@ fn generate(profile: &SystemProfile, songs: &[Song], seed: u64, columns: usize) 
     out
 }
 
-pub fn print(songs: &[Song]) {
-    use std::io::IsTerminal;
-    let seed = SystemTime::now()
+fn launch_seed() -> u64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos() as u64
-        ^ u64::from(std::process::id());
+        ^ u64::from(std::process::id())
+}
+
+pub fn print(songs: &[Song]) {
+    use std::io::IsTerminal;
+    let seed = launch_seed();
     let columns = if std::io::stdout().is_terminal() {
         crossterm::terminal::size().map_or(80, |(w, _)| usize::from(w))
     } else {
@@ -472,6 +476,105 @@ pub fn print(songs: &[Song]) {
         "{}",
         generate(&SystemProfile::detect(), songs, seed, columns)
     );
+}
+
+// Present a single stable roast per launch. Resizing reflows the same
+// jokes, and scrollable content keeps even very small terminals usable.
+pub fn show(
+    terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<std::io::Stdout>>,
+    songs: &[Song],
+) -> std::io::Result<()> {
+    use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+    let profile = SystemProfile::detect();
+    let seed = launch_seed();
+    let theme = crate::themes::THEMES[crate::themes::load()];
+    let mut scroll = 0u16;
+    let mut max_scroll = 0u16;
+    let mut page_rows = 1u16;
+    let mut cached_width = 0u16;
+    let mut body = String::new();
+    loop {
+        terminal.draw(|frame| {
+            use ratatui::{
+                layout::Rect,
+                style::{Modifier, Style},
+                widgets::{Block, Borders, Clear, Paragraph},
+            };
+            let area = frame.area();
+            if area.width == 0 || area.height == 0 {
+                return;
+            }
+            frame.render_widget(Clear, area);
+            let width = area.width.min(84);
+            let columns = width.saturating_sub(4).max(2);
+            if cached_width != columns {
+                let text = generate(&profile, songs, seed, usize::from(columns));
+                body = text.strip_prefix("AUDRUNE / THE ROAST\n\n")
+                    .unwrap_or(&text)
+                    .to_owned();
+                cached_width = columns;
+            }
+            let lines = body.lines().count().min(u16::MAX as usize) as u16;
+            let height = area.height.min(lines.saturating_add(5));
+            let popup = Rect::new(
+                area.x + (area.width - width) / 2,
+                area.y + (area.height - height) / 2,
+                width,
+                height,
+            );
+            let border = Block::default()
+                .title(" AUDRUNE / THE ROAST ")
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(theme.accent));
+            let inner = border.inner(popup);
+            frame.render_widget(border, popup);
+            if inner.height == 0 || inner.width == 0 {
+                return;
+            }
+            let padding = u16::from(inner.width >= 6);
+            let content_width = inner.width.saturating_sub(padding * 2);
+            let content_height = inner.height.saturating_sub(2);
+            let content = Rect::new(inner.x + padding, inner.y, content_width, content_height);
+            page_rows = content.height.max(1);
+            max_scroll = lines.saturating_sub(content.height);
+            scroll = scroll.min(max_scroll);
+            frame.render_widget(
+                Paragraph::new(body.as_str())
+                    .style(Style::default().fg(theme.text))
+                    .scroll((scroll, 0)),
+                content,
+            );
+            let footer = if inner.width >= 44 && max_scroll > 0 {
+                "↑↓ Scroll · Enter / Esc: continue to music"
+            } else if inner.width >= 31 {
+                "Enter / Esc: continue to music"
+            } else {
+                "Enter: continue"
+            };
+            let footer_area = Rect::new(inner.x, inner.y + inner.height - 1, inner.width, 1);
+            frame.render_widget(
+                Paragraph::new(footer)
+                    .centered()
+                    .style(Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)),
+                footer_area,
+            );
+        })?;
+        if let Event::Key(key) = event::read()? {
+            if key.kind != KeyEventKind::Press && key.kind != KeyEventKind::Repeat {
+                continue;
+            }
+            match key.code {
+                KeyCode::Enter | KeyCode::Esc => return Ok(()),
+                KeyCode::Up => scroll = scroll.saturating_sub(1),
+                KeyCode::Down => scroll = scroll.saturating_add(1).min(max_scroll),
+                KeyCode::PageUp => scroll = scroll.saturating_sub(page_rows),
+                KeyCode::PageDown => scroll = scroll.saturating_add(page_rows).min(max_scroll),
+                KeyCode::Home => scroll = 0,
+                KeyCode::End => scroll = max_scroll,
+                _ => {}
+            }
+        }
+    }
 }
 
 #[cfg(test)]

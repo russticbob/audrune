@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/smooth-spectrum, feature/rc2-reliability, feature/rc3]
+    tags: ["v*-rc*"]
 permissions:
   contents: read
 jobs:
@@ -46,3 +47,38 @@ jobs:
           name: audrune-${{ matrix.format }}
           path: dist-ci/*
           if-no-files-found: error
+
+  publish-prerelease:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify and publish release packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          artifacts="$RUNNER_TEMP/audrune-artifacts"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir "$artifacts"
+          version="${GITHUB_REF_NAME#v}"
+          base="${version%%-*}"
+          pre="${version#*-}"
+          files=(
+            "$artifacts/audrune-arch/audrune-${base}${pre}-1-x86_64.pkg.tar.zst"
+            "$artifacts/audrune-deb/audrune_${base}.${pre}_amd64.deb"
+            "$artifacts/audrune-rpm/audrune-${base}-0.1.${pre}.x86_64.rpm"
+            "$artifacts/audrune-deb/audrune-v${version}-linux-x86_64.tar.gz"
+          )
+          assets=()
+          for file in "${files[@]}"; do
+            (cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256")
+            assets+=("$file" "$file.sha256")
+          done
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "Audrune $GITHUB_REF_NAME" \
+            --notes "Release candidate for Linux x86-64. See CHANGELOG.md for details. Packages and SHA-256 checksums are attached."
