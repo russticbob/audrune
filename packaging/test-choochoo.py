@@ -31,24 +31,27 @@ def pointer(p, op, x, y):
     p.stdin.write(struct.pack("<BBHHBB", op, 1 if op != 1 else 0, x, y, 0, 0))
 
 def new_game_button(img):
-    # OpenGFX's orange button fill is stable across SDL backends. Find the first
-    # wide button on the centered main menu rather than baking in a DPI-dependent y.
-    orange = bytes((252, 176, 48))
+    # Find the New Game button using the actual menu layout rather than a
+    # fixed y coordinate. Match the OpenGFX orange palette with tolerance
+    # for different SDL surface formats, and require a stack of wide rows.
     rows = []
-    for y in range(95, 210):
+    for y in range(35, 285):
         stripe = img[(y*640+230)*3:(y*640+410)*3]
-        count = sum(stripe[i:i+3] == orange for i in range(0, len(stripe), 3))
+        count = sum(1 for r,g,b in zip(stripe[::3], stripe[1::3], stripe[2::3])
+                    if 235 <= r <= 255 and 157 <= g <= 195 and 30 <= b <= 70)
         if count >= 45:
             rows.append(y)
-    if not rows:
-        return None
-    top = rows[0]
-    bottom = top
-    for y in rows[1:]:
-        if y - bottom > 3:
-            break
-        bottom = y
-    return 320, (top+bottom)//2
+    runs = []
+    for y in rows:
+        if not runs or y - runs[-1][-1] > 3:
+            runs.append([y])
+        else:
+            runs[-1].append(y)
+    buttons = [r for r in runs if len(r) >= 6]
+    for first, second in zip(buttons, buttons[1:]):
+        if len(first) >= 10 and 12 <= second[0]-first[0] <= 55:
+            return 320, (first[0]+first[-1])//2
+    return None
 
 with tempfile.TemporaryDirectory(prefix="audrune-choochoo-test-") as home:
     # Pin the visual scale and language of the disposable test profile only.
@@ -89,6 +92,18 @@ with tempfile.TemporaryDirectory(prefix="audrune-choochoo-test-") as home:
             p.stdout.read()
             assert p.wait(timeout=10) == 0
         except Exception:
+            # Preserve the real failed frame for CI diagnosis; no fake frames or
+            # skipped checks. A screenshot is invaluable for backend/layout bugs.
+            diagnostics = os.environ.get("AUDRUNE_SMOKE_DIAGNOSTICS")
+            if diagnostics:
+                from PIL import Image
+                dest = pathlib.Path(diagnostics)
+                for name in ("before", "after"):
+                    img = locals().get(name)
+                    if img is not None:
+                        Image.frombytes("RGB", (640,480), img).save(dest/f"openttd-{name}-{p.pid}.png")
+                for game_log in pathlib.Path(home).rglob("openttd.log"):
+                    print(game_log.read_text(errors="replace")[-8000:], file=sys.stderr)
             log.seek(0)
             print(log.read().decode(errors="replace"), file=sys.stderr)
             raise

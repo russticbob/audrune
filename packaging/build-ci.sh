@@ -60,9 +60,11 @@ case "$format" in
   printf 'Package: audrune\nVersion: %s\nArchitecture: amd64\nMaintainer: Audrune contributors\nDepends: libasound2t64 | libasound2, libc6 (>= 2.39), libgcc-s1, libstdc++6, xvfb, libx11-6, libxtst6, libsdl2-2.0-0, libsdl2-image-2.0-0, libsdl2-mixer-2.0-0, libsdl2-ttf-2.0-0, zlib1g, liblzma5, liblzo2-2, libpng16-16t64, libgtk-3-0t64, libcurl4t64, libsqlite3-0, libicu74, libbz2-1.0, libzstd1, fonts-dejavu-core\nDescription: Terminal music player written in Rust\n' "$deb_version" > "$root/DEBIAN/control"
   dpkg-deb --root-owner-group --build "$root" "$out/audrune_${deb_file_version}_amd64.deb"
   if [[ "$mode" != --package-only ]]; then
-    dpkg -i "$out/"*.deb
+    # Ubuntu container images commonly exclude /usr/share/man via dpkg config.
+    # Explicitly include our manual when exercising the installed package.
+    dpkg --path-include=/usr/share/man/man1/audrune.1 --path-include=/usr/share/man/man1/audrune.1.gz -i "$out/"*.deb
     audrune --version
-    test -s /usr/share/man/man1/audrune.1 || test -s /usr/share/man/man1/audrune.1.gz
+    test -s /usr/share/man/man1/audrune.1 || test -s /usr/share/man/man1/audrune.1.gz || { echo "Installed Audrune manual missing" >&2; exit 1; }
     bash packaging/check-payload.sh verify /usr/share/audrune
     bash packaging/run-smoke-tests.sh "$(command -v audrune)"
     dpkg -r audrune

@@ -85,11 +85,21 @@ jobs:
           key: ${{ steps.payload.outputs.cache-primary-key }}
       - name: Test bundled runtime resources as a regular user
         shell: bash
-        run: bash packaging/run-smoke-tests.sh target/release/audrune
+        run: |
+          diagnostics=$(mktemp -d /tmp/audrune-smoke.XXXXXX)
+          chmod 1777 "$diagnostics"
+          echo "AUDRUNE_SMOKE_DIAGNOSTICS=$diagnostics" >> "$GITHUB_ENV"
+          AUDRUNE_SMOKE_DIAGNOSTICS="$diagnostics" bash packaging/run-smoke-tests.sh target/release/audrune
       - name: Package
         shell: bash
         run: |
           bash packaging/build-ci.sh '${{ matrix.format }}'
+      - uses: actions/upload-artifact@v6
+        if: failure() && env.AUDRUNE_SMOKE_DIAGNOSTICS != ''
+        with:
+          name: runtime-diagnostics-${{ matrix.format }}
+          path: ${{ env.AUDRUNE_SMOKE_DIAGNOSTICS }}/*.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v6
         with:
           name: audrune-${{ matrix.format }}
