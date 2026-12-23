@@ -4,6 +4,10 @@ All notable changes to AUDRUNE will be documented in this file.
 
 AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta or release candidates.
 
+## [1.0.1] - 2026-12-23
+
+- Secret hotfix.
+
 ## [1.0.0] - 2026-12-23
 
 ### Stable release
