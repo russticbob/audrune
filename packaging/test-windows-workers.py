@@ -113,10 +113,48 @@ with tempfile.TemporaryDirectory(prefix="audrune-win-worker-") as home:
             p.frame(); p.frame()
             p.stop()
         elif MODE=="mayor":
-            for _ in range(2):
+            gold = bytes([255,220,80])
+            mint = bytes([104,242,190])
+            def pixel(f,x,y):
+                i=(y*320+x)*3
+                return f[i:i+3]
+            def region(f,x,y,w,h=7):
+                return b"".join(f[(row*320+x)*3:(row*320+x+w)*3] for row in range(y,y+h))
+            def until(worker,predicate):
+                deadline = time.monotonic()+15
+                while time.monotonic()<deadline:
+                    f=worker.frame((320,284), timeout=max(.5,deadline-time.monotonic()))
+                    if predicate(f): return f
+                raise AssertionError("Mayor menu did not respond")
+            expected_tax = expected_road = None
+            for iteration in range(2):
                 p=start("--mayor-worker",env,home)
                 first=p.frame((320,284))
                 assert len(set(first))>16
+                p.send(b"m")
+                hall=until(p,lambda f: pixel(f,5,24)==mint and pixel(f,14,68)==gold)
+                p.send(b" ")
+                budget=until(p,lambda f: pixel(f,12,89)==gold)
+                old_tax=region(budget,103,89,24)
+                if iteration==0:
+                    p.send(b"l")
+                    changed=until(p,lambda f: pixel(f,12,89)==gold and region(f,103,89,24)!=old_tax)
+                    expected_tax=region(changed,103,89,24)
+                    p.send(b"j")
+                    funded=until(p,lambda f: pixel(f,12,111)==gold)
+                    old_road=region(funded,103,111,24)
+                    p.send(b"h")
+                    changed=until(p,lambda f: pixel(f,12,111)==gold and region(f,103,111,24)!=old_road)
+                    expected_road=region(changed,103,111,24)
+                else:
+                    assert region(budget,103,89,24)==expected_tax, "Tax rate did not persist"
+                    p.send(b"j")
+                    funded=until(p,lambda f: pixel(f,12,111)==gold)
+                    assert region(funded,103,111,24)==expected_road, "Road funding did not persist"
+                p.send(b"\x1bj ")
+                until(p,lambda f: pixel(f,5,24)==mint and region(f,12,32,138)!=region(hall,12,32,138) and pixel(f,12,111)!=gold)
+                p.send(b"m")
+                until(p,lambda f: pixel(f,5,24)!=mint)
                 p.send(b"lvvvs")
                 p.changed(first,(320,284))
                 p.stop()
