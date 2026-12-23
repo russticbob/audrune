@@ -916,7 +916,8 @@ unsafe extern "C" fn audio_batch(_: *const i16, frames: usize) -> usize {
 unsafe extern "C" fn input_poll() {}
 // Supplement the classic turn keys with a modest relative horizontal mouse
 // movement. Left/right cancel when held together; WASD/fire/use are unaffected.
-const TURN_BOOST: i16 = 6;
+// Windows playtesting found the classic turning a little slow.
+const TURN_BOOST: i16 = if cfg!(windows) { 8 } else { 6 };
 fn turn_delta(buttons: u16) -> i16 {
     let left = (buttons >> 6) & 1;
     let right = (buttons >> 7) & 1;
