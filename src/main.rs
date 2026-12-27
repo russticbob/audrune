@@ -1167,7 +1167,9 @@ fn run(
 
         let duration_label = duration.map(format_time).unwrap_or_else(|| "--:--".into());
 
-        let playback_status = if app.now_playing.is_none() {
+        let playback_status = if let Some(notice) = audio.stream_notice() {
+            notice.to_owned()
+        } else if app.now_playing.is_none() {
             app.status.clone()
         } else if audio.is_finished() {
             "Finished".into()
@@ -1369,12 +1371,7 @@ fn run(
         let mut kitty_video_area = None;
         let mut game_mouse_area = None;
         terminal.draw(|frame| {
-            let background = match theme.name {
-                "Audrune" => Some(ratatui::style::Color::Rgb(11, 11, 13)),
-                "GOSTARS" => Some(ratatui::style::Color::Rgb(0, 0, 0)),
-                _ => None,
-            };
-            if let Some(background) = background {
+            if let Some(background) = theme.background() {
                 frame.render_widget(Block::default().style(Style::default().bg(background)), frame.area());
             }
             let sections = Layout::default()
@@ -1777,13 +1774,17 @@ Y: import | N: skip session | I: ignore forever",
             }
             if show_themes {
                 let area = frame.area();
+                let popup_height = (themes::THEMES.len() as u16).saturating_add(2);
                 let popup = ratatui::layout::Rect {
                     x: area.x + area.width.saturating_sub(48) / 2,
-                    y: area.y + area.height.saturating_sub(18) / 2,
+                    y: area.y + area.height.saturating_sub(popup_height) / 2,
                     width: area.width.min(48),
-                    height: area.height.min(18),
+                    height: area.height.min(popup_height),
                 };
                 frame.render_widget(Clear, popup);
+                if let Some(background) = theme.background() {
+                    frame.render_widget(Block::default().style(Style::default().bg(background)), popup);
+                }
                 let items = themes::THEMES
                     .iter()
                     .enumerate()
