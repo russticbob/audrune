@@ -6,13 +6,13 @@
 
 **Your terminal. Your music. Your rules.**
 
-A modern, keyboard-driven music player for Linux, written in Rust.
+A modern, keyboard-driven music player for Linux and Windows, written in Rust.
 
 AUDRUNE brings local music libraries, playlist management, playback queues, and a responsive terminal interface together in one lightweight application.
 
-Built for Linux users who want control over their music without leaving the terminal.
+Built for users who want control over their music without leaving the terminal.
 
-**Latest version: v1.0.0** · **License: GPLv3** · **Platform: Linux**
+**Latest version: v1.0.2** · **License: GPLv3** · **Platforms: Linux x86-64 and Windows x64**
 
 [Download AUDRUNE](https://github.com/russticbob/audrune/releases) · [Report a Bug](https://github.com/russticbob/audrune/issues) · [Source Code](https://github.com/russticbob/audrune)
 
@@ -26,7 +26,14 @@ Streaming services offer convenience, but locally owned music provides independe
 
 AUDRUNE focuses on locally owned music, with no integrated storefronts, streaming service dependencies, or mandatory subscriptions.
 
-Version 1.0.0 is the first stable Linux release, bringing together the finished core player, library management, audio processing, artwork and terminal interface.
+Version 1.0.0 was the first stable Linux release, bringing together the finished core player, library management, audio processing, artwork and terminal interface.
+
+## What's new in 1.0.2
+
+- **Velvet Evening:** deep plum and burgundy with antique gold and warm ivory.
+- **Rivermont:** iron, sandstone, enamel red, brass and teal.
+- **Cleaner playback notices:** audio buffer underrun and overrun warnings now appear within the player status and clear automatically after five quiet seconds, without requiring a restart.
+- Updated native Linux packages and Windows x64 MSI.
 
 ## What's new in 1.0
 
@@ -49,7 +56,7 @@ Version 1.0.0 is the first stable Linux release, bringing together the finished 
 - **Now Playing:** View the current track, duration, playback progress, and a responsive live audio spectrum visualizer.
 - **Ten-band equalizer:** Live controls, eight presets, persistent custom gains and preamp.
 - **Linux desktop integration:** MPRIS support exposes playback controls, track metadata, position, and locally available album artwork to desktop media controls.
-- **15 selectable themes:** Live previews and persistent preferences.
+- **17 selectable themes:** Live previews and persistent preferences.
 - **Multiple library locations:** Add or remove directories, including external drives.
 - **Downloads importer:** Confirm imports of audio files and music ZIP archives, preserve bundled cover art and extras, and choose whether to delete the original.
 - **Keyboard-first controls:** Navigate and control playback without a mouse.
@@ -87,23 +94,27 @@ Playback compatibility depends on the audio backend and supported codecs. Full c
 
 ## Installation
 
-**Current release: v1.0.0**
+**Current release: v1.0.2**
 
-AUDRUNE currently targets **Linux x86-64**.
+AUDRUNE supports **Linux x86-64** and **Windows x64**. Linux and Windows builds are maintained on separate source branches.
 
 Download release packages from the [AUDRUNE GitHub Releases](https://github.com/russticbob/audrune/releases) page.
+
+### Windows x64
+
+Download the [Windows MSI](https://github.com/russticbob/audrune/releases/tag/windows-v1.0.2) and run the installer. It adds Audrune to the Start menu and your user PATH. Open a new PowerShell window to run `audrune`, or launch it from the Start menu.
 
 ### Arch Linux and Arch-Based Distributions
 
 For Arch Linux, CachyOS, EndeavourOS, and other compatible distributions, download:
 
-`audrune-1.0.0-1-x86_64.pkg.tar.zst`
+`audrune-1.0.2-1-x86_64.pkg.tar.zst`
 
 Open a terminal in your download directory:
 
 ```bash
 cd ~/Downloads
-sudo pacman -U ./audrune-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./audrune-1.0.2-1-x86_64.pkg.tar.zst
 ```
 
 Launch AUDRUNE:
@@ -119,13 +130,13 @@ Pacman handles the package's declared runtime dependencies.
 Download the DEB from the release page and install it:
 
 ```bash
-sudo apt install ./audrune_1.0.0_amd64.deb
+sudo apt install ./audrune_1.0.2_amd64.deb
 ```
 
 ### Fedora 43 (RPM)
 
 ```bash
-sudo dnf install ./audrune-1.0.0-1.x86_64.rpm
+sudo dnf install ./audrune-1.0.2-1.x86_64.rpm
 ```
 
 Both native package formats are built and installation-tested by CI before publication. Desktop playback on these distributions remains to be tested.
@@ -136,19 +147,19 @@ For other compatible Linux distributions, use the portable archive or build from
 
 Download:
 
-`audrune-v1.0.0-linux-x86_64.tar.gz`
+`audrune-v1.0.2-linux-x86_64.tar.gz`
 
 Extract it:
 
 ```bash
 cd ~/Downloads
-tar -xzf audrune-v1.0.0-linux-x86_64.tar.gz
+tar -xzf audrune-v1.0.2-linux-x86_64.tar.gz
 ```
 
 Enter the extracted directory:
 
 ```bash
-cd audrune-v1.0.0-linux-x86_64
+cd audrune-v1.0.2-linux-x86_64
 ```
 
 Launch:
@@ -250,7 +261,7 @@ All packages target x86-64. CI verifies native installation, runtime resources a
 When a matching checksum file is available, verify your download before extracting it:
 
 ```bash
-sha256sum -c audrune-v1.0.0-linux-x86_64.tar.gz.sha256
+sha256sum -c audrune-v1.0.2-linux-x86_64.tar.gz.sha256
 ```
 
 A successful verification reports `OK`.
@@ -274,7 +285,7 @@ AUDRUNE checks ~/Downloads at startup and every five seconds for supported audio
 
 Current limitations: duplicate detection is exact decoded-sample comparison within the destination album, not library-wide or perceptual. Existing libraries are not automatically reorganized. Library rescans are synchronous. Retained downloads may prompt again after restart, and the download age check is heuristic.
 
-Press B to browse themes, use arrows to preview, Enter to save, and Esc to cancel. Themes: Audrune, GOSTARS (Victory Green, black and white), Tokyo Night, Tokyo Afterglow, Crimson Noir, Nebula, Catppuccin Mocha, Nord, Gruvbox, Dracula, Glacier, Amber CRT, Green Phosphor, Whimsigoth and Frutiger Aero.
+Press B to browse themes, use arrows to preview, Enter to save, and Esc to cancel. Themes: Audrune, GOSTARS (Victory Green, black and white), Tokyo Night, Tokyo Afterglow, Crimson Noir, Nebula, Catppuccin Mocha, Nord, Gruvbox, Dracula, Glacier, Amber CRT, Green Phosphor, Whimsigoth, Frutiger Aero, Velvet Evening (plum, burgundy, antique gold and warm ivory) and Rivermont (iron, sandstone, enamel red, brass and teal).
 
 CLI library options: `--add-library DIRECTORY`, `--remove-library DIRECTORY`, `--list-libraries`.
 
@@ -286,7 +297,7 @@ CLI library options: `--add-library DIRECTORY`, `--remove-library DIRECTORY`, `-
 **Album:** AUDRUNE ORIGINALS  
 **Format:** FLAC
 
-Every official v1.0.0 distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
+Every official v1.0.2 distribution package includes a demo track to demonstrate AUDRUNE's playback capabilities.
 
 Because even a terminal music player deserves some ridiculously heavy guitar riffs.
 
@@ -381,8 +392,9 @@ Version 1.0 marks the completion of the original Linux music player. The roadmap
 
 - [x] Dedicated Now Playing information and responsive 48-band logarithmic spectrum
 - [x] Live ten-band equalizer with eight presets, custom gain, preamp, persistent settings, headroom and peak guard
-- [x] Fifteen selectable themes, including the signature Audrune and GOSTARS themes
+- [x] Seventeen selectable themes, including the signature Audrune and GOSTARS themes
 - [x] Theme previews and persistent preferences
+- [x] In-player audio backend notices that clear automatically (1.0.2)
 - [x] Embedded and local cover art, branded fallback and album-wide artwork retention
 - [x] Opt-in MusicBrainz / Cover Art Archive discovery with persistent caches, deduplicated background requests, provider-aware scheduling, and consistent retry status
 - [x] Native terminal graphics and Unicode fallback for cover art
@@ -405,13 +417,14 @@ Version 1.0 marks the completion of the original Linux music player. The roadmap
 - [x] Automated package builds, installation and runtime smoke tests
 - [x] Bundled runtime resources, notices and demo recording
 - [x] SHA-256 release checksums and Unix manual page
+- [x] Native Windows x64 MSI with Start menu and user PATH integration (separate build)
 
 ### Beyond 1.0 — Maintenance and Platform Exploration
 
 - [ ] Ongoing playback, artwork reliability, accessibility and performance improvements
 - [ ] Additional Linux distributions and architectures; expanded real-desktop compatibility testing
 - [ ] Arch User Repository publication and update workflow
-- [ ] Investigate FreeBSD, macOS, Windows and Android Termux compatibility after Linux stabilization
+- [ ] Investigate FreeBSD, macOS and Android Termux compatibility
 
 Integrated music stores and streaming services are outside the project scope.
 
@@ -451,7 +464,7 @@ AUDRUNE aims to remain lightweight, fast, and efficient, even as its library and
 
 ### Customization
 
-The interface offers fifteen selectable themes with live previews and persistent preferences.
+The interface offers seventeen selectable themes with live previews and persistent preferences.
 
 ### Open Source
 
@@ -473,9 +486,9 @@ Additional contribution guidelines will be introduced as the project matures.
 
 ## Project Status
 
-**AUDRUNE v1.0.0 — Stable Linux Release**
+**AUDRUNE v1.0.2 — Stable Linux and Windows Release**
 
-The core local music player, library workflow, artwork discovery, equalizer, visualizer and customization are complete. The supported release target is Linux x86-64, with native packages for Arch, Ubuntu and Fedora and a portable archive. Further development focuses on maintenance, broader compatibility and feedback from real-world use.
+The core local music player, library workflow, artwork discovery, equalizer, visualizer and customization are complete. Supported release targets are Linux x86-64, with native packages for Arch, Ubuntu and Fedora and a portable archive, and Windows x64, with a native MSI. Further development focuses on maintenance, broader compatibility and feedback from real-world use.
 
 ## License
 

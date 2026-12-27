@@ -6,12 +6,15 @@ use std::{
     io::BufReader,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU32, Ordering},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, mpsc},
     time::{Duration, Instant},
 };
 
 use rodio::{
-    ChannelCount, Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, SampleRate, Source,
+    ChannelCount, CpalError, CpalErrorKind, Decoder, DeviceSinkBuilder, MixerDeviceSink, Player,
+    SampleRate, Source,
+    cpal::traits::{DeviceTrait, HostTrait},
+    stream::DeviceSinkError,
 };
 
 use rustfft::{Fft, FftPlanner, num_complex::Complex};
@@ -147,8 +150,87 @@ impl<S: Source> Source for SampleTap<S> {
     }
 }
 
+// Route audio backend notifications to the UI thread, never stdout/stderr.
+// The bounded, non-blocking producer cannot flood the terminal or grow memory
+// when a driver repeatedly reports the same underrun.
+const STREAM_NOTICE_TIMEOUT: Duration = Duration::from_secs(5);
+const STREAM_NOTICE_CAPACITY: usize = 8;
+
+struct StreamNotices {
+    receiver: mpsc::Receiver<CpalError>,
+    current: Option<(String, Instant)>,
+}
+
+impl StreamNotices {
+    fn channel() -> (Self, impl FnMut(CpalError) + Send + Clone + 'static) {
+        let (sender, receiver) = mpsc::sync_channel(STREAM_NOTICE_CAPACITY);
+        let callback = move |error| {
+            let _ = sender.try_send(error);
+        };
+        (
+            Self {
+                receiver,
+                current: None,
+            },
+            callback,
+        )
+    }
+
+    fn poll(&mut self, now: Instant) -> Option<&str> {
+        // Limit work per frame even if a failing backend is very noisy.
+        if let Some(error) = self.receiver.try_iter().take(STREAM_NOTICE_CAPACITY).last() {
+            let message = match error.kind() {
+                CpalErrorKind::Xrun => "Audio buffer underrun/overrun".to_string(),
+                CpalErrorKind::DeviceChanged => "Audio output changed".to_string(),
+                _ => format!("Audio: {}", error.kind()),
+            };
+            self.current = Some((message, now + STREAM_NOTICE_TIMEOUT));
+        }
+        if self
+            .current
+            .as_ref()
+            .is_some_and(|(_, until)| now >= *until)
+        {
+            self.current = None;
+        }
+        self.current.as_ref().map(|(message, _)| message.as_str())
+    }
+}
+
+// Preserve Rodio's default-device-first and alternate-device/config fallback
+// behavior, but attach our callback to every stream opening attempt.
+fn open_audio_device(
+    callback: impl FnMut(CpalError) + Send + Clone + 'static,
+) -> Result<MixerDeviceSink, DeviceSinkError> {
+    DeviceSinkBuilder::from_default_device()
+        .and_then(|builder| builder.with_error_callback(callback.clone()).open_stream())
+        .or_else(|original_error| {
+            let Ok(devices) = rodio::cpal::default_host().output_devices() else {
+                return Err(original_error);
+            };
+            devices
+                .filter(|device| {
+                    device
+                        .description()
+                        .map(|desc| desc.driver().is_some_and(|driver| driver != "null"))
+                        .unwrap_or(false)
+                })
+                .find_map(|device| {
+                    DeviceSinkBuilder::from_device(device)
+                        .and_then(|builder| {
+                            builder
+                                .with_error_callback(callback.clone())
+                                .open_sink_or_fallback()
+                        })
+                        .ok()
+                })
+                .ok_or(original_error)
+        })
+}
+
 pub struct AudioPlayer {
     _device: MixerDeviceSink,
+    stream_notices: StreamNotices,
     player: Player,
     duration: Option<Duration>,
     current_path: Option<PathBuf>,
@@ -160,11 +242,14 @@ pub struct AudioPlayer {
 
 impl AudioPlayer {
     pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
-        let device = DeviceSinkBuilder::open_default_sink()?;
+        let (stream_notices, callback) = StreamNotices::channel();
+        let mut device = open_audio_device(callback)?;
+        device.log_on_drop(false);
         let player = Player::connect_new(device.mixer());
 
         Ok(Self {
             _device: device,
+            stream_notices,
             player,
             duration: None,
             current_path: None,
@@ -297,6 +382,10 @@ impl AudioPlayer {
             .update(&samples, self.sample_rate.load(Ordering::Relaxed), count)
     }
 
+    pub fn stream_notice(&mut self) -> Option<&str> {
+        self.stream_notices.poll(Instant::now())
+    }
+
     pub fn is_paused(&self) -> bool {
         self.player.is_paused()
     }
@@ -309,6 +398,37 @@ impl AudioPlayer {
 #[cfg(test)]
 mod spectrum_tests {
     use super::*;
+    #[test]
+    fn audio_underrun_notice_expires_and_repeated_errors_refresh_it() {
+        let (mut notices, mut callback) = StreamNotices::channel();
+        let now = Instant::now();
+        assert_eq!(notices.poll(now), None);
+        callback(CpalError::new(CpalErrorKind::Xrun));
+        assert_eq!(notices.poll(now), Some("Audio buffer underrun/overrun"));
+        assert!(notices.poll(now + Duration::from_secs(4)).is_some());
+        callback(CpalError::new(CpalErrorKind::Xrun));
+        assert!(notices.poll(now + Duration::from_secs(4)).is_some());
+        assert!(notices.poll(now + Duration::from_secs(8)).is_some());
+        assert_eq!(notices.poll(now + Duration::from_secs(9)), None);
+    }
+
+    #[test]
+    fn audio_error_flood_is_bounded_and_does_not_block() {
+        let (mut notices, mut callback) = StreamNotices::channel();
+        for _ in 0..1000 {
+            callback(CpalError::new(CpalErrorKind::Xrun));
+        }
+        let now = Instant::now();
+        assert!(notices.poll(now).is_some());
+        assert_eq!(notices.receiver.try_recv(), Err(mpsc::TryRecvError::Empty));
+        assert_eq!(notices.poll(now + STREAM_NOTICE_TIMEOUT), None);
+        callback(CpalError::new(CpalErrorKind::DeviceChanged));
+        assert_eq!(
+            notices.poll(now + STREAM_NOTICE_TIMEOUT),
+            Some("Audio output changed")
+        );
+    }
+
     #[test]
     fn tone_is_localized_and_not_saturated() {
         let mut spectrum = Spectrum::new();

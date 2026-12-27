@@ -4,6 +4,16 @@ All notable changes to AUDRUNE will be documented in this file.
 
 AUDRUNE follows [Semantic Versioning](https://semver.org/). Pre-release versions are marked as beta or release candidates.
 
+## [1.0.2] - 2026-12-27
+
+### Added
+- Velvet Evening and Rivermont themes, bringing the theme collection to 17.
+- Theme selector sizing adapts to the available themes.
+
+### Fixed
+- Audio backend notifications, including buffer underruns and overruns, now appear in the player status instead of corrupting terminal text. Warnings clear after five seconds without another notification; repeated errors are bounded without restarting playback.
+- Linux and Windows release packages updated together.
+
 ## [1.0.1] - 2026-12-23
 
 - Secret hotfix.

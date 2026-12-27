@@ -9,6 +9,18 @@ pub struct Theme {
     pub muted: Color,
     pub gauge: Color,
 }
+impl Theme {
+    pub fn background(&self) -> Option<Color> {
+        match self.name {
+            "Audrune" => Some(Color::Rgb(11, 11, 13)),
+            "GOSTARS" => Some(Color::Rgb(0, 0, 0)),
+            "Velvet Evening" => Some(Color::Rgb(20, 17, 22)),
+            "Rivermont" => Some(Color::Rgb(37, 45, 48)),
+            _ => None,
+        }
+    }
+}
+
 pub const THEMES: &[Theme] = &[
     Theme {
         name: "Audrune",
@@ -132,6 +144,23 @@ pub const THEMES: &[Theme] = &[
         muted: Color::Rgb(131, 174, 188),
         gauge: Color::Rgb(32, 70, 90),
     },
+    Theme {
+        name: "Velvet Evening",
+        accent: Color::Rgb(196, 154, 96), // #C49A60 antique gold
+        border: Color::Rgb(134, 44, 69), // #862C45 burgundy
+        text: Color::Rgb(233, 218, 208), // #E9DAD0 warm ivory
+        muted: Color::Rgb(170, 147, 135), // subdued ivory for secondary text
+        gauge: Color::Rgb(48, 32, 39), // #302027 plum
+    },
+    Theme {
+        name: "Rivermont",
+        // Majula's actual Kitty and desktop palette, December 2026.
+        accent: Color::Rgb(232, 182, 92), // #E8B65C brass
+        border: Color::Rgb(232, 111, 85), // #E86F55 enamel red
+        text: Color::Rgb(240, 222, 192), // #F0DEC0 sandstone
+        muted: Color::Rgb(105, 194, 180), // #69C2B4 teal
+        gauge: Color::Rgb(51, 44, 40), // #332C28 warm dark earth
+    },
 ];
 pub fn load() -> usize {
     crate::locations::config_path()
@@ -144,4 +173,36 @@ pub fn save(index: usize) -> io::Result<()> {
     let path = crate::locations::config_path()?.with_file_name("theme");
     fs::create_dir_all(path.parent().unwrap())?;
     fs::write(path, THEMES[index].name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn velvet_evening_preserves_palette_and_existing_default() {
+        assert_eq!(THEMES[0].name, "Audrune");
+        let theme = THEMES.iter().find(|t| t.name == "Velvet Evening").unwrap();
+        assert_eq!(theme.background(), Some(Color::Rgb(20, 17, 22)));
+        assert_eq!(theme.accent, Color::Rgb(196, 154, 96));
+        assert_eq!(theme.border, Color::Rgb(134, 44, 69));
+        assert_eq!(theme.text, Color::Rgb(233, 218, 208));
+        assert_eq!(theme.gauge, Color::Rgb(48, 32, 39));
+        assert_eq!(THEMES.iter().filter(|t| t.name == "Velvet Evening").count(), 1);
+        assert!(THEMES.iter().find(|t| t.name == "Tokyo Night").unwrap().background().is_none());
+    }
+
+    #[test]
+    fn rivermont_uses_majulas_actual_palette() {
+        let theme = THEMES.iter().find(|t| t.name == "Rivermont").unwrap();
+        assert_eq!(theme.background(), Some(Color::Rgb(37, 45, 48)));
+        assert_eq!(theme.accent, Color::Rgb(232, 182, 92));
+        assert_eq!(theme.border, Color::Rgb(232, 111, 85));
+        assert_eq!(theme.text, Color::Rgb(240, 222, 192));
+        assert_eq!(theme.muted, Color::Rgb(105, 194, 180));
+        assert_eq!(theme.gauge, Color::Rgb(51, 44, 40));
+        let names: std::collections::HashSet<_> = THEMES.iter().map(|t| t.name).collect();
+        assert_eq!(names.len(), THEMES.len());
+        assert_eq!(THEMES.len(), 17);
+    }
 }
